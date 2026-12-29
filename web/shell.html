@@ -25,6 +25,8 @@ $GODOT_HEAD_INCLUDE
 	<p id="status" role="status">Loading the game</p>
 </div>
 <script src="$GODOT_URL"></script>
+<!-- The game data, written by tools/web_build.sh. The page host refuses .pck files. -->
+<script src="game-data.js"></script>
 <script>
 {
 	const loading = document.getElementById('loading');
@@ -39,20 +41,23 @@ $GODOT_HEAD_INCLUDE
 	if (missing.length) {
 		fail(`This browser is missing: ${missing.join(', ')}`);
 	} else {
-		new Engine($GODOT_CONFIG).startGame({
-			onProgress(current, total) {
-				if (!total) {
-					status.textContent = `Loading the game: ${Math.round(current / 1e6)} MB`;
-					return;
-				}
-				document.getElementById('bar').style.width = `${(100 * current) / total}%`;
-				status.textContent = current < total
-					? `Loading the game: ${Math.round(current / 1e6)} of ${Math.round(total / 1e6)} MB`
-					: 'Starting';
-			},
-		}).then(() => {
-			loading.style.display = 'none';
-		}, (error) => fail(error && error.message ? error.message : String(error)));
+		const config = $GODOT_CONFIG;
+		config.args = ['--main-pack', 'game.pck'];
+		config.onProgress = (current, total) => {
+			// Hosts that compress the file do not report its full size.
+			const size = total || Object.values(config.fileSizes).reduce((a, b) => a + b, 0);
+			document.getElementById('bar').style.width = `${Math.min(100, (100 * current) / size)}%`;
+			status.textContent = current < size
+				? `Loading the game: ${Math.round(current / 1e6)} of ${Math.round(size / 1e6)} MB`
+				: 'Starting';
+		};
+		const data = Uint8Array.from(atob(self.GAME_DATA), (letter) => letter.charCodeAt(0));
+		const engine = new Engine(config);
+		Promise.all([engine.init(config.executable), engine.preloadFile(data, 'game.pck')])
+			.then(() => engine.start())
+			.then(() => {
+				loading.style.display = 'none';
+			}, (error) => fail(error && error.message ? error.message : String(error)));
 	}
 }
 </script>
