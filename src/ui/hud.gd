@@ -17,7 +17,9 @@ const DESIGN_SIZE := Vector2(1280, 720)
 ## Buttons never shrink below this, so they stay finger sized on a phone.
 const SMALLEST_SCALE := 0.68
 ## Below this width the tools and actions no longer fit side by side.
-const NARROW := 1100.0
+const NARROW := 930.0
+## Room kept free on each side of the message for the goals and the side buttons.
+const SIDE_ROOM := 258.0
 const GAP := 10
 
 var tool_buttons: Dictionary[WindowWallLevel.Tool, Button] = {}
@@ -38,6 +40,8 @@ var _tray := GridContainer.new()
 var _under_message: Array[MarginContainer] = []
 var _over_tray := MarginContainer.new()
 var _note_width := 560.0
+var _notes := VBoxContainer.new()
+var _notes_scroll := ScrollContainer.new()
 
 
 func _ready() -> void:
@@ -70,14 +74,23 @@ func _fit_screen() -> void:
 	window.scaling_3d_scale = minf(1.0, 2.0 / density)
 	_fit_safe_area()
 	var width := _screen_width()
-	message.custom_minimum_size.x = minf(650.0, width - 70.0)
-	_note_width = minf(860.0, width - 80.0)
-	for label in notebook.find_children("*", "Label", true, false):
-		(label as Label).custom_minimum_size.x = _note_width
 	var narrow := width < NARROW
+	message.custom_minimum_size.x = minf(
+		650.0, width - (70.0 if narrow else SIDE_ROOM * 2.0 + 68.0)
+	)
+	_note_width = minf(860.0, width - 80.0)
+	for label in _notes.find_children("*", "Label", true, false):
+		(label as Label).custom_minimum_size.x = _note_width
 	_tray.columns = 2 if narrow else 4
 	_tray.size_flags_horizontal = Control.SIZE_FILL if narrow else Control.SIZE_SHRINK_BEGIN
 	_stack()
+	_fit_notebook()
+
+
+## Let long notes scroll, so Close always stays on screen.
+func _fit_notebook() -> void:
+	var room := get_viewport().get_visible_rect().size.y - 150.0
+	_notes_scroll.custom_minimum_size.y = minf(_notes.get_combined_minimum_size().y, room)
 
 
 func _screen_width() -> float:
@@ -231,11 +244,20 @@ func _build_notebook() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	notebook.add_child(column)
+	_notes.add_theme_constant_override("separation", 8)
+	_notes.minimum_size_changed.connect(_fit_notebook)
+	_notes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_notes_scroll.add_child(_notes)
+	column.add_child(_notes_scroll)
+	# On a phone the notebook covers the button that opened it.
+	var close := _button("Close", BLUE)
+	close.pressed.connect(func() -> void: notebook_button.button_pressed = false)
+	column.add_child(close)
 	_place(notebook, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_CENTER)
 
 
 func _write_notebook(named: bool) -> void:
-	var column := notebook.get_child(0)
+	var column := _notes
 	for child in column.get_children():
 		column.remove_child(child)
 		child.queue_free()
@@ -247,10 +269,6 @@ func _write_notebook(named: bool) -> void:
 	else:
 		_note(column, "Parts get written down here once you've made them work.", 18, INK)
 	_note(column, WindowWallText.DISCLAIMER, 14, Color(INK, 0.7))
-	# On a phone the notebook covers the button that opened it.
-	var close := _button("Close", BLUE)
-	close.pressed.connect(func() -> void: notebook_button.button_pressed = false)
-	column.add_child(close)
 
 
 func _note(column: Node, text: String, size: int, color: Color) -> void:
@@ -274,7 +292,7 @@ func refresh(level: WindowWallLevel, tool: WindowWallLevel.Tool) -> void:
 		button.disabled = level.is_broken() or not useful
 	roof_button.visible = not level.roof_on
 	rewind_button.disabled = not level.can_rewind()
-	restart_button.visible = level.phase == WindowWallLevel.Phase.DONE
+	restart_button.visible = level.phase == WindowWallLevel.Phase.DONE and level.roof_on
 	_goals_panel.visible = named
 	goals.text = (
 		"Pull pieces out\n%s The header\n%s One the wall can spare"

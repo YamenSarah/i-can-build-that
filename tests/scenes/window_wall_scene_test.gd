@@ -136,3 +136,52 @@ func test_buttons_stay_finger_sized_on_phones(
 ) -> void:
 	var points := 68.0 * Hud.scale_for(Vector2(width, height), density) / density
 	assert_float(points).is_greater_equal(44.0)
+
+
+func test_nothing_overlaps_on_small_screens(
+	width: int,
+	height: int,
+	test_parameters := [[390, 664], [360, 560], [667, 331], [740, 320], [844, 300], [720, 600]]
+) -> void:
+	var window := get_window()
+	var old_size := window.size
+	for id in WindowWallPlan.PLAN_STUDS:
+		game.level.place(STUD, id)
+	game.level.set_roof()
+	game.level.rewind()
+	game.level.place(WindowWallLevel.Tool.BIG_BEAM, &"beam")
+	game.level.place(STUD, &"jack_left")
+	game.level.place(STUD, &"jack_right")
+	game.level.set_roof()
+	window.size = Vector2i(width, height)
+	for frame in 4:
+		await await_idle_frame()
+
+	var screen := get_viewport().get_visible_rect()
+	var hud := game.hud
+	hud.roof_button.visible = true
+	hud.notebook_button.button_pressed = true
+	for frame in 4:
+		await await_idle_frame()
+	assert_bool(screen.encloses(hud.notebook.get_global_rect())).is_true()
+
+	var controls: Array[Control] = [
+		hud.message,
+		hud.goals,
+		hud.weight_button,
+		hud.notebook_button,
+		hud.rewind_button,
+		hud.roof_button,
+	]
+	controls.append_array(hud.tool_buttons.values())
+	for index in controls.size():
+		var one := controls[index].get_global_rect()
+		assert_bool(screen.encloses(one)).is_true()
+		for other in controls.slice(index + 1):
+			(
+				assert_bool(one.intersects(other.get_global_rect()))
+				. override_failure_message("%s overlaps %s" % [controls[index], other])
+				. is_false()
+			)
+	window.size = old_size
+	await await_idle_frame()
