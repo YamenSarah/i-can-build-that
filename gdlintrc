@@ -1,0 +1,15 @@
+# Settings for gdlint. Anything not listed keeps its default.
+# Player-facing sentences and typed calls run long.
+max-line-length: 120
+# One return per piece name reads better than a lookup table.
+max-returns: 10
+# Tests name preloaded or aliased parts like classes.
+constant-name: (_?[A-Z][A-Z0-9]*(_[A-Z0-9]+)*|([A-Z][a-z0-9]*)+)
+disable:
+  - class-definitions-order
+  # GdUnit4 fills in test_parameters, so the test body never uses it.
+  - unused-argument
+excluded_directories: !!set
+  .git: null
+  .godot: null
+  addons: null

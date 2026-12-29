@@ -4,11 +4,12 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 export GODOT_BIN="${GODOT_BIN:-$(command -v godot)}"
-"$GODOT_BIN" --headless --path . --import >/dev/null 2>&1 || true
+# scripts/check.sh sets SKIP_IMPORT because it imports by itself, and REPORT_DIR to find the results.
+[ -n "${SKIP_IMPORT:-}" ] || "$GODOT_BIN" --headless --path . --import >/dev/null 2>&1 || true
 
 suites=("$@")
 [ ${#suites[@]} -eq 0 ] && suites=(rules scenes playthrough)
-args=()
+args=(${REPORT_DIR:+-rd "res://$REPORT_DIR"})
 graphics=false
 for suite in "${suites[@]}"; do
 	args+=(-a "res://tests/$suite")
