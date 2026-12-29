@@ -3,3 +3,5 @@
 /build/
 /export_credentials.cfg
 .DS_Store
+*.translation
+__pycache__/

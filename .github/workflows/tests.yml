@@ -12,6 +12,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # the change log check compares with staging
       - name: Install Godot 4.8
         run: |
           sudo apt-get update -q && sudo apt-get install -qy xvfb libgl1-mesa-dri libxcursor1 libxinerama1 libxi6 libxrandr2
@@ -19,8 +21,17 @@ jobs:
           echo "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  godot.zip" | sha256sum -c
           sudo unzip -q godot.zip -d /opt/godot && rm godot.zip
           sudo ln -s /opt/godot/Godot_v4.8-stable_linux.x86_64 /usr/local/bin/godot
-      - run: tools/test.sh rules
-      - run: tools/test.sh scenes playthrough
+      - run: pip install "gdtoolkit==4.8.0"
+      # Work branches need a change log note once staging exists. Releases gather the notes instead.
+      - name: Choose what to compare the change log with
+        env:
+          BRANCH: ${{ github.head_ref || github.ref_name }}
+        run: |
+          case "$BRANCH" in main | staging | release/*) exit 0 ;; esac
+          if git rev-parse -q --verify origin/staging >/dev/null; then
+            echo "CHANGELOG_BASE=origin/staging" >> "$GITHUB_ENV"
+          fi
+      - run: scripts/check.sh
       - uses: actions/upload-artifact@v4
         if: failure()
         with:

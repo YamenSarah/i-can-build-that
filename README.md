@@ -23,6 +23,8 @@ The first playable piece is the **window wall** of a small backyard office. You 
 | `src/level` | The plan, the level's rules, and every word it says. No graphics. |
 | `src/view`, `src/ui`, `shaders` | The 3D wall, camera, weight view and buttons |
 | `tests` | Rules, scenes and a full playthrough |
+| `scripts`, `tools` | Checks, tests and screenshots |
+| `shared`, `changelog.d` | The features list, and one note per change |
 
 All sizes are real, in inches. The strength and roof numbers are simplified for teaching and are not engineering values. A working builder should review `src/level/window_wall_plan.gd` and `window_wall_text.gd`.
 
@@ -33,7 +35,9 @@ tools/test.sh          # everything
 tools/test.sh rules    # just the rules, in a second or two
 ```
 
-On Windows, run this in Git Bash with `GODOT_BIN` set to your Godot program. GitHub runs all the tests on every push.
+Before a review, run `scripts/check.sh`. It adds lint, format and the project's own checks, and it is what GitHub runs. It needs `pip install gdtoolkit==4.8.0`. See [docs/testing.md](docs/testing.md) and [docs/workflow.md](docs/workflow.md).
+
+On Windows, run these in Git Bash with `GODOT_BIN` set to your Godot program. GitHub runs all of it on every push.
 
 The playthrough compares two small pictures with saved ones. After a deliberate visual change, run `UPDATE_BASELINES=1 tools/test.sh playthrough` and commit the new pictures.
 
