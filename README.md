@@ -1,0 +1,40 @@
+# I Can Build That
+
+A home-building game where you build from finished plans and find out why each piece is there. It is for curious adults, would-be DIYers and teens.
+
+The first playable piece is the **window wall** of a small backyard office. You frame the wall from the plan, set the roof on it, watch it fail, and work out the fix.
+
+## Play it
+
+1. Install [Godot 4.8](https://godotengine.org/download) (the standard version).
+2. Open `project.godot` in Godot and press F5.
+
+| | Mouse | Touch |
+|---|---|---|
+| Build or pull a piece | Click | Tap |
+| Look around | Drag | Drag |
+| Zoom | Wheel | Pinch |
+
+## How it is put together
+
+| Folder | What is there |
+|---|---|
+| `src/model` | How weight travels through wood. No graphics. |
+| `src/level` | The plan, the level's rules, and every word it says. No graphics. |
+| `src/view`, `src/ui`, `shaders` | The 3D wall, camera, weight view and buttons |
+| `tests` | Rules, scenes and a full playthrough |
+
+All sizes are real, in inches. The strength and roof numbers are simplified for teaching and are not engineering values. A working builder should review `src/level/window_wall_plan.gd` and `window_wall_text.gd`.
+
+## Tests
+
+```
+tools/test.sh          # everything
+tools/test.sh rules    # just the rules, in a second or two
+```
+
+On Windows, run this in Git Bash with `GODOT_BIN` set to your Godot program. GitHub runs all the tests on every push.
+
+The playthrough compares two small pictures with saved ones. After a deliberate visual change, run `UPDATE_BASELINES=1 tools/test.sh playthrough` and commit the new pictures.
+
+Tests use [GdUnit4](https://github.com/godot-gdunit-labs/gdUnit4), included in `addons/gdUnit4` from commit `264f025` with its own tests removed. That is its development version, because the latest release (6.2.3) does not list Godot 4.8 yet.

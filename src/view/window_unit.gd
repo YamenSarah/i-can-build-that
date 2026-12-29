@@ -1,0 +1,111 @@
+class_name WindowUnit
+extends Node3D
+## The window itself. It waits beside the wall, slides in, and cracks if the wall sags onto it.
+
+const INCH := LumberMesh.INCH
+const FRAME_COLOR := Color(0.95, 0.95, 0.93)
+
+enum Place { WAITING, IN_WALL, BLOCKED, FALLEN }
+
+var cracked := false
+var place := Place.WAITING
+
+var _cracks := MeshInstance3D.new()
+var _size := WindowWallPlan.OPENING.size - Vector2(1.0, 1.0)
+
+
+func _init() -> void:
+	name = "Window"
+	var frame := StandardMaterial3D.new()
+	frame.albedo_color = FRAME_COLOR
+	frame.roughness = 0.5
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.62, 0.82, 0.92, 0.32)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.08
+	glass.metallic_specular = 0.8
+	var bar := 2.0
+	var half := _size / 2.0
+	_box(Vector3(_size.x, bar, 3.0), Vector3(0, half.y - bar / 2.0, 0), frame)
+	_box(Vector3(_size.x, bar, 3.0), Vector3(0, -half.y + bar / 2.0, 0), frame)
+	_box(Vector3(bar, _size.y - bar * 2.0, 3.0), Vector3(half.x - bar / 2.0, 0, 0), frame)
+	_box(Vector3(bar, _size.y - bar * 2.0, 3.0), Vector3(-half.x + bar / 2.0, 0, 0), frame)
+	_box(Vector3(1.2, _size.y - bar * 2.0, 1.6), Vector3.ZERO, frame)
+	_box(Vector3(_size.x - bar * 2.0, _size.y - bar * 2.0, 0.3), Vector3.ZERO, glass)
+	_cracks.mesh = _crack_mesh()
+	_cracks.visible = false
+	add_child(_cracks)
+
+
+func _box(size: Vector3, at: Vector3, material: Material) -> void:
+	var node := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size * INCH
+	node.mesh = box
+	node.position = at * INCH
+	node.material_override = material
+	node.cast_shadow = (
+		SHADOW_OFF if material.transparency else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	)
+	add_child(node)
+
+
+const SHADOW_OFF := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+## Jagged lines spreading from the top middle, where the wall presses down.
+func _crack_mesh() -> ArrayMesh:
+	var random := RandomNumberGenerator.new()
+	random.seed = 12
+	var tool := SurfaceTool.new()
+	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var limit := _size / 2.0 - Vector2(2, 2)
+	for pane: float in [-1.0, 1.0]:
+		for index in 9:
+			var at := Vector2(pane * 9.0, limit.y)
+			var angle := -PI * (0.08 + 0.84 * index / 8.0)
+			for step in 9:
+				angle += random.randf_range(-0.35, 0.35)
+				var next := at + Vector2.from_angle(angle) * random.randf_range(3.0, 8.0)
+				next = next.clamp(-limit, limit)
+				_crack_line(tool, at, next, 0.28 - step * 0.02)
+				at = next
+	var mesh := tool.commit()
+	var white := StandardMaterial3D.new()
+	white.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	white.cull_mode = BaseMaterial3D.CULL_DISABLED
+	white.albedo_color = Color(1, 1, 1)
+	mesh.surface_set_material(0, white)
+	return mesh
+
+
+func _crack_line(tool: SurfaceTool, from: Vector2, to: Vector2, thick: float) -> void:
+	var side := (to - from).orthogonal().normalized() * thick / 2.0
+	for corner: Vector2 in [from - side, from + side, to + side, from - side, to + side, to - side]:
+		tool.add_vertex(Vector3(corner.x, corner.y, 0.4) * INCH)
+
+
+func _target() -> Transform3D:
+	var middle := LumberMesh.to_world(WindowWallPlan.OPENING.get_center())
+	match place:
+		Place.IN_WALL:
+			return Transform3D(Basis.IDENTITY, middle)
+		Place.BLOCKED:
+			return Transform3D(Basis.IDENTITY, middle + Vector3(0, 0, 0.35))
+		Place.FALLEN:
+			return Transform3D(
+				Basis(Vector3.RIGHT, -PI / 2.0 + 0.04), Vector3(0, 0.03, 0.85)
+			)
+	return Transform3D(
+		Basis(Vector3.UP, -0.5) * Basis(Vector3.RIGHT, -0.12),
+		Vector3(2.25, _size.y / 2.0 * INCH - 0.28, 0.45)
+	)
+
+
+func snap() -> void:
+	transform = _target()
+
+
+func _process(delta: float) -> void:
+	transform = transform.interpolate_with(_target(), 1.0 - exp(-7.0 * delta))
+	_cracks.visible = cracked
