@@ -5,8 +5,8 @@
 - `main` is what has been released. `staging` is where work comes together. Work branches are `<area>/<topic>`, cut from `staging`. A branch name that a tool assigns, such as `claude/...`, is fine too.
 - **Neither `main` nor `staging` exists yet (Q-01 in the hub).** Until Yamen creates them, branch from the newest work branch and say which one.
 - Pull requests go into `staging`. A release is a `release/<version>` pull request into `staging`, then `staging` into `main`.
-- **Merging (Q-02):** until Yamen decides otherwise, Yamen approves every merge.
-- **Releases need Yamen**, each time.
+- **Merging into `staging` (D-010):** agents may merge their own pull request once the checks pass on the latest commit and a code review has been run and its findings handled.
+- **Releases to `main` need Yamen**, each time.
 
 ## Areas
 
