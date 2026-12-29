@@ -12,6 +12,15 @@ const INK := Color(0.10, 0.13, 0.18)
 const PAPER := Color(0.98, 0.96, 0.91)
 const BLUE := Color(0.13, 0.42, 0.75)
 const ORANGE := Color(0.93, 0.52, 0.13)
+## The layout is drawn for this size, and scales with bigger and smaller windows.
+const DESIGN_SIZE := Vector2(1280, 720)
+## Buttons never shrink below this, so they stay finger sized on a phone.
+const SMALLEST_SCALE := 0.68
+## Below this width the tools and actions no longer fit side by side.
+const NARROW := 930.0
+## Room kept free on each side of the message for the goals and the side buttons.
+const SIDE_ROOM := 258.0
+const GAP := 10
 
 var tool_buttons: Dictionary[WindowWallLevel.Tool, Button] = {}
 var roof_button: Button
@@ -25,18 +34,77 @@ var notebook := PanelContainer.new()
 
 var _goals_panel: PanelContainer
 var _edges := MarginContainer.new()
+var _message_panel := PanelContainer.new()
+var _tray := GridContainer.new()
+## These move out of the way of the message and the tools on a narrow screen.
+var _under_message: Array[MarginContainer] = []
+var _over_tray := MarginContainer.new()
+var _note_width := 560.0
+var _notes := VBoxContainer.new()
+var _notes_scroll := ScrollContainer.new()
 
 
 func _ready() -> void:
 	_edges.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_edges.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_edges)
-	get_viewport().size_changed.connect(_fit_safe_area)
-	_fit_safe_area()
 	_build_message()
 	_build_side()
 	_build_bottom()
 	_build_notebook()
+	get_window().size_changed.connect(_fit_screen)
+	_message_panel.resized.connect(_stack)
+	_tray.resized.connect(_stack)
+	_fit_screen()
+
+
+## How big to draw the interface, in screen pixels per design unit.
+## Density is the number of real pixels in one point, such as 3 on many phones.
+static func scale_for(window: Vector2, density: float) -> float:
+	var points := window / density
+	var fit := minf(points.x / DESIGN_SIZE.x, points.y / DESIGN_SIZE.y)
+	return maxf(fit, SMALLEST_SCALE) * density
+
+
+func _fit_screen() -> void:
+	var window := get_window()
+	var density := maxf(1.0, DisplayServer.screen_get_scale())
+	window.content_scale_factor = scale_for(Vector2(window.size), density)
+	# Drawing the 3D scene at 3 pixels per point costs a lot and looks no better.
+	window.scaling_3d_scale = minf(1.0, 2.0 / density)
+	_fit_safe_area()
+	var width := _screen_width()
+	var narrow := width < NARROW
+	message.custom_minimum_size.x = minf(
+		650.0, width - (70.0 if narrow else SIDE_ROOM * 2.0 + 68.0)
+	)
+	_note_width = minf(860.0, width - 80.0)
+	for label in _notes.find_children("*", "Label", true, false):
+		(label as Label).custom_minimum_size.x = _note_width
+	_tray.columns = 2 if narrow else 4
+	_tray.size_flags_horizontal = Control.SIZE_FILL if narrow else Control.SIZE_SHRINK_BEGIN
+	_stack()
+	_fit_notebook()
+
+
+## Let long notes scroll, so Close always stays on screen.
+func _fit_notebook() -> void:
+	var room := get_viewport().get_visible_rect().size.y - 150.0
+	_notes_scroll.custom_minimum_size.y = minf(_notes.get_combined_minimum_size().y, room)
+
+
+func _screen_width() -> float:
+	return get_viewport().get_visible_rect().size.x
+
+
+## Narrow screens stack things that sit side by side on wide ones.
+func _stack() -> void:
+	var narrow := _screen_width() < NARROW
+	var top := int(_message_panel.size.y) + GAP if narrow else 0
+	for box in _under_message:
+		box.add_theme_constant_override("margin_top", top)
+	var bottom := int(_tray.size.y) + GAP if narrow else 0
+	_over_tray.add_theme_constant_override("margin_bottom", bottom)
 
 
 ## Keep clear of the notch and the home bar on phones.
@@ -93,11 +161,25 @@ func _place(control: Control, across: Control.SizeFlags, down: Control.SizeFlags
 	_edges.add_child(control)
 
 
+## Place something in a wrapper that can push it clear of its neighbors.
+func _place_in(
+	box: MarginContainer, control: Control, across: Control.SizeFlags, down: Control.SizeFlags
+) -> void:
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(control)
+	_place(box, across, down)
+
+
+func _place_under_message(control: Control, across: Control.SizeFlags) -> void:
+	var box := MarginContainer.new()
+	_under_message.append(box)
+	_place_in(box, control, across, Control.SIZE_SHRINK_BEGIN)
+
+
 func _build_message() -> void:
-	var panel := PanelContainer.new()
+	var panel := _message_panel
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override("panel", _box(Color(PAPER, 0.96)))
-	message.custom_minimum_size = Vector2(650, 0)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.add_theme_font_size_override("font_size", 21)
@@ -116,7 +198,7 @@ func _build_side() -> void:
 	notebook_button.toggled.connect(func(on: bool) -> void: notebook.visible = on)
 	right.add_child(weight_button)
 	right.add_child(notebook_button)
-	_place(right, Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_BEGIN)
+	_place_under_message(right, Control.SIZE_SHRINK_END)
 
 	_goals_panel = PanelContainer.new()
 	_goals_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -124,17 +206,19 @@ func _build_side() -> void:
 	goals.add_theme_font_size_override("font_size", 17)
 	goals.add_theme_color_override("font_color", PAPER)
 	_goals_panel.add_child(goals)
-	_place(_goals_panel, Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_BEGIN)
+	_place_under_message(_goals_panel, Control.SIZE_SHRINK_BEGIN)
 
 
 func _build_bottom() -> void:
-	var tray := HBoxContainer.new()
+	var tray := _tray
 	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	tray.add_theme_constant_override("separation", 10)
+	tray.add_theme_constant_override("h_separation", GAP)
+	tray.add_theme_constant_override("v_separation", GAP)
 	var group := ButtonGroup.new()
 	for tool: WindowWallLevel.Tool in WindowWallLevel.Tool.values():
 		var button := _button(WindowWallText.TOOL_NAMES[tool], PAPER, true)
 		button.button_group = group
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(func() -> void: tool_chosen.emit(tool))
 		tool_buttons[tool] = button
 		tray.add_child(button)
@@ -151,7 +235,7 @@ func _build_bottom() -> void:
 	roof_button.pressed.connect(roof_pressed.emit)
 	for button: Button in [restart_button, rewind_button, roof_button]:
 		actions.add_child(button)
-	_place(actions, Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END)
+	_place_in(_over_tray, actions, Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END)
 
 
 func _build_notebook() -> void:
@@ -160,11 +244,20 @@ func _build_notebook() -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	notebook.add_child(column)
+	_notes.add_theme_constant_override("separation", 8)
+	_notes.minimum_size_changed.connect(_fit_notebook)
+	_notes_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_notes_scroll.add_child(_notes)
+	column.add_child(_notes_scroll)
+	# On a phone the notebook covers the button that opened it.
+	var close := _button("Close", BLUE)
+	close.pressed.connect(func() -> void: notebook_button.button_pressed = false)
+	column.add_child(close)
 	_place(notebook, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_CENTER)
 
 
 func _write_notebook(named: bool) -> void:
-	var column := notebook.get_child(0)
+	var column := _notes
 	for child in column.get_children():
 		column.remove_child(child)
 		child.queue_free()
@@ -181,7 +274,7 @@ func _write_notebook(named: bool) -> void:
 func _note(column: Node, text: String, size: int, color: Color) -> void:
 	var label := Label.new()
 	label.text = text
-	label.custom_minimum_size = Vector2(560, 0)
+	label.custom_minimum_size = Vector2(_note_width, 0)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
@@ -199,11 +292,12 @@ func refresh(level: WindowWallLevel, tool: WindowWallLevel.Tool) -> void:
 		button.disabled = level.is_broken() or not useful
 	roof_button.visible = not level.roof_on
 	rewind_button.disabled = not level.can_rewind()
-	restart_button.visible = level.phase == WindowWallLevel.Phase.DONE
+	restart_button.visible = level.phase == WindowWallLevel.Phase.DONE and level.roof_on
 	_goals_panel.visible = named
-	goals.text = "Pull pieces out\n%s The header\n%s One the wall can spare" % [
-		_tick(level.goal_pulled_header), _tick(level.goal_pulled_spare)
-	]
+	goals.text = (
+		"Pull pieces out\n%s The header\n%s One the wall can spare"
+		% [_tick(level.goal_pulled_header), _tick(level.goal_pulled_spare)]
+	)
 	_write_notebook(named)
 
 

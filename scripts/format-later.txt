@@ -3,7 +3,6 @@ src/level/window_wall_plan.gd
 src/level/window_wall_text.gd
 src/model/load_solver.gd
 src/model/wall_part.gd
-src/ui/hud.gd
 src/view/lumber_mesh.gd
 src/view/roof_view.gd
 src/view/wall_view.gd
@@ -12,4 +11,3 @@ src/view/window_unit.gd
 tests/playthrough/window_wall_playthrough_test.gd
 tests/rules/load_solver_test.gd
 tests/rules/window_wall_level_test.gd
-tests/scenes/window_wall_scene_test.gd

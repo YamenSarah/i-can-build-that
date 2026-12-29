@@ -15,6 +15,10 @@ The first playable piece is the **window wall** of a small backyard office. You 
 | Look around | Drag | Drag |
 | Zoom | Wheel | Pinch |
 
+### In a browser
+
+`tools/web_build.sh` builds the web version into `build/web`. It needs Godot's web export template. It has to be opened from a web server, not straight from the folder. Builds for feedback are published as a private Claude page.
+
 ## How it is put together
 
 | Folder | What is there |
