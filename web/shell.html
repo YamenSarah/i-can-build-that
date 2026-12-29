@@ -40,6 +40,8 @@ $GODOT_HEAD_INCLUDE
 	const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
 	if (missing.length) {
 		fail(`This browser is missing: ${missing.join(', ')}`);
+	} else if (!self.GAME_DATA) {
+		fail('The game data did not load. Try opening the page again.');
 	} else {
 		const config = $GODOT_CONFIG;
 		config.args = ['--main-pack', 'game.pck'];
