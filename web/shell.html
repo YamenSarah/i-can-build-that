@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>I Can Build That</title>
+<meta name="claude:search" content="A playable 3D browser game about framing the front wall of a small backyard office. The player stands studs, sets the roof, watches the wall sag over the window and works out how to hold it up. Works with touch or a mouse.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<style>
+html, body { margin: 0; height: 100%; overflow: hidden; background: #5b94d1; touch-action: none; overscroll-behavior: none; -webkit-user-select: none; user-select: none; }
+canvas { display: block; outline: none; touch-action: none; }
+#loading { position: fixed; inset: 0; display: grid; place-content: center; justify-items: center; gap: 16px; padding: 24px; background: #5b94d1; color: #fff; font: 17px/1.45 system-ui, sans-serif; text-align: center; }
+#loading h1 { margin: 0; font-size: 34px; line-height: 1.1; }
+#loading p { margin: 0; max-width: 32em; }
+#track { width: min(280px, 70vw); height: 10px; border-radius: 5px; background: #2f659f; overflow: hidden; }
+#bar { width: 0; height: 100%; background: #fbf5e8; }
+#loading.failed #track { display: none; }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="loading">
+	<h1>I Can Build That</h1>
+	<div id="track"><div id="bar"></div></div>
+	<p id="status" role="status">Loading the game</p>
+</div>
+<script src="$GODOT_URL"></script>
+<script>
+{
+	const loading = document.getElementById('loading');
+	const status = document.getElementById('status');
+	const fail = (reason) => {
+		loading.hidden = false;
+		loading.style.display = '';
+		loading.classList.add('failed');
+		status.textContent = `The game could not start. ${reason}`;
+	};
+	const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+	if (missing.length) {
+		fail(`This browser is missing: ${missing.join(', ')}`);
+	} else {
+		new Engine($GODOT_CONFIG).startGame({
+			onProgress(current, total) {
+				if (!total) {
+					status.textContent = `Loading the game: ${Math.round(current / 1e6)} MB`;
+					return;
+				}
+				document.getElementById('bar').style.width = `${(100 * current) / total}%`;
+				status.textContent = current < total
+					? `Loading the game: ${Math.round(current / 1e6)} of ${Math.round(total / 1e6)} MB`
+					: 'Starting';
+			},
+		}).then(() => {
+			loading.style.display = 'none';
+		}, (error) => fail(error && error.message ? error.message : String(error)));
+	}
+}
+</script>
+</body>
+</html>

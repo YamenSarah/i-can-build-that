@@ -22,8 +22,17 @@ var _touches: Dictionary[int, Vector2] = {}
 
 
 func _ready() -> void:
-	fov = 50.0
+	get_viewport().size_changed.connect(_fit_screen)
+	_fit_screen()
 	_place()
+
+
+## On an upright phone, fit the width of the wall instead of the height of the view.
+func _fit_screen() -> void:
+	var screen := get_viewport().get_visible_rect().size
+	var upright := screen.x < screen.y * 1.1
+	keep_aspect = Camera3D.KEEP_WIDTH if upright else Camera3D.KEEP_HEIGHT
+	fov = 44.0 if upright else 50.0
 
 
 func _unhandled_input(event: InputEvent) -> void:

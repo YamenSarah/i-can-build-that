@@ -107,7 +107,9 @@ func test_buttons_are_big_enough_for_a_finger() -> void:
 	game.level.set_roof()
 	await await_idle_frame()
 	var buttons: Array[Button] = [
-		game.hud.rewind_button, game.hud.weight_button, game.hud.notebook_button,
+		game.hud.rewind_button,
+		game.hud.weight_button,
+		game.hud.notebook_button,
 	]
 	buttons.append_array(game.hud.tool_buttons.values())
 	for button in buttons:
@@ -119,3 +121,18 @@ func test_lumber_is_drawn_at_its_exact_size() -> void:
 	assert_vector(stud.size / LumberMesh.INCH).is_equal_approx(
 		Vector3(1.5, 92.625, 3.5), Vector3.ONE * 0.01
 	)
+
+
+func test_buttons_stay_finger_sized_on_phones(
+	width: float,
+	height: float,
+	density: float,
+	test_parameters := [
+		[1170.0, 2100.0, 3.0],
+		[2532.0, 1170.0, 3.0],
+		[750.0, 1100.0, 2.0],
+		[1280.0, 720.0, 1.0],
+	]
+) -> void:
+	var points := 68.0 * Hud.scale_for(Vector2(width, height), density) / density
+	assert_float(points).is_greater_equal(44.0)

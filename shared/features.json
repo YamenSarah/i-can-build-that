@@ -12,6 +12,7 @@
     {"id": "outdoor-gym", "area": "Builds", "name": "Outdoor gym", "status": "exploring", "since": null, "desc": "Build an open-air gym as your second project."},
     {"id": "cabin", "area": "Builds", "name": "Cabin with a bathroom", "status": "exploring", "since": null, "desc": "Take on water and waste for the first time."},
     {"id": "full-house", "area": "Builds", "name": "Full house", "status": "exploring", "since": null, "desc": "Build a whole home, from the foundation to the finishes.", "note": "The full build is Yamen's brief; its place as the last build is proposed."},
+    {"id": "web", "area": "Platforms", "name": "Play in a browser", "status": "review", "since": null, "desc": "Play on the web, on a phone or a computer.", "note": "Yamen asked for web builds whenever feedback is needed (2026-12-29). Published as a private Claude page."},
     {"id": "ios", "area": "Platforms", "name": "iPhone and iPad", "status": "planned", "since": null, "desc": "Play on an iPhone or iPad.", "note": "Yamen wants PC and iOS tested. Needs access to Yamen's Mac and Apple developer account."}
   ]
 }
