@@ -65,6 +65,24 @@ func test_a_stud_spared_at_home_matters_on_the_neighbors_wall() -> void:
 	assert_int(level.door.outcome).is_equal(WallSite.Outcome.HOLDS)
 
 
+func test_a_missing_door_header_is_not_blamed_on_a_stud() -> void:
+	LevelSteps.reach_crew(level, [&"king_left"])
+	level.pull(&"beam")
+	level.set_roof()
+	assert_bool(level.door.is_broken()).is_true()
+	assert_str(WindowWallText.message(level)).contains("no header")
+
+
+func test_a_stud_pulled_at_the_neighbors_is_not_blamed_on_the_first_wall() -> void:
+	LevelSteps.reach_crew(level)
+	level.pull(&"beam")
+	level.place(WallSite.Tool.HUGE_BEAM, &"beam")
+	level.pull(&"stud_left")
+	level.set_roof()
+	assert_bool(level.door.is_broken()).is_true()
+	assert_str(WindowWallText.message(level)).not_contains("because you did")
+
+
 func test_changing_the_neighbors_leaves_the_front_wall_alone() -> void:
 	LevelSteps.reach_crew(level)
 	level.pull(&"beam")

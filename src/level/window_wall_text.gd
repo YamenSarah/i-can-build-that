@@ -202,7 +202,15 @@ static func _crew_failure(level: WindowWallLevel) -> String:
 		)
 	if report.has_cause(LoadReport.Cause.BEAM_NOT_SUPPORTED):
 		return "The header came down on all three. Its ends need jack studs. Rewind."
-	if not level.door.missing_studs().is_empty() and not level.door.pulled:
+	if not level.door.beam():
+		return (
+			"There's no header over any of the doors, so all three came down. "
+			+ "Rewind and put a big one in."
+		)
+	var copied_gap := false
+	for id in level.door.missing_studs():
+		copied_gap = copied_gap or not level.front.parts.has(id)
+	if copied_gap and not level.door.pulled:
 		return (
 			"The crew left out a stud because you did. Your roof could spare it, but this "
 			+ "heavier one can't. Rewind and fill the gap."
