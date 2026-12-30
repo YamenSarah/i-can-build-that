@@ -312,3 +312,14 @@ func test_an_interrupted_move_still_ends_facing_the_wall() -> void:
 	game.camera.zoom(1.0)
 	await _settle()
 	assert_float(absf(game.camera.yaw)).is_less_equal(OrbitCamera.YAW_LIMIT + 0.001)
+
+
+func test_the_camera_arrives_even_when_frames_are_slow() -> void:
+	var camera := game.camera
+	camera.go_to(Vector3(3, 1, 0), 0.0, 0.5, 4.0)
+	# One very long frame, as on a busy phone.
+	camera._travel.custom_step(5.0)
+	camera._swing.custom_step(5.0)
+	var arrived := camera.global_transform
+	camera._place()
+	assert_vector(arrived.origin).is_equal_approx(camera.global_position, Vector3.ONE * 0.001)

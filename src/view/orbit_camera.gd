@@ -68,6 +68,8 @@ func go_to(spot: Vector3, wall_facing: float, new_yaw: float, new_distance: floa
 	_swing.tween_property(self, "yaw", new_yaw, GLIDE)
 	_swing.parallel().tween_property(self, "pitch", deg_to_rad(9.0), GLIDE)
 	_swing.parallel().tween_property(self, "distance", new_distance, GLIDE)
+	# Last, so that the final frame shows where everything ended up.
+	_swing.parallel().tween_method(func(_along: float) -> void: _place(), 0.0, 1.0, GLIDE)
 
 
 func _new_glide(old: Tween) -> Tween:
