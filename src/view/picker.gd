@@ -5,31 +5,48 @@ extends RefCounted
 const FINGER := 26.0
 
 
-static func pick(camera: Camera3D, at: Vector2, boxes: Dictionary[StringName, AABB]) -> StringName:
+## Boxes are in the wall's own space, and wall says where that wall stands.
+static func pick(
+	camera: Camera3D, at: Vector2, wall: Transform3D, boxes: Dictionary[StringName, AABB]
+) -> StringName:
+	var hit := _under_finger(camera, at, wall, boxes)
+	if hit != &"":
+		return hit
 	var best: StringName = &""
 	var best_miss := FINGER
-	var best_depth := INF
 	for id in boxes:
-		var box := boxes[id]
-		if camera.is_position_behind(box.get_center()):
+		if camera.is_position_behind(wall * boxes[id].get_center()):
 			continue
-		var miss := _miss(camera, at, box)
-		var depth := camera.global_position.distance_to(box.get_center())
-		if miss < best_miss or (miss == best_miss and best != &"" and depth < best_depth):
+		var miss := _miss(camera, at, wall, boxes[id])
+		if miss < best_miss:
 			best = id
 			best_miss = miss
-			best_depth = depth
 	return best
 
 
-## Pixels from the tap to the outline of the box on screen. 0 is a direct hit.
-static func _miss(camera: Camera3D, at: Vector2, box: AABB) -> float:
+## The nearest piece directly under the tap, if there is one.
+static func _under_finger(
+	camera: Camera3D, at: Vector2, wall: Transform3D, boxes: Dictionary[StringName, AABB]
+) -> StringName:
+	var to_wall := wall.affine_inverse()
+	var from := to_wall * camera.project_ray_origin(at)
+	var along := to_wall.basis * camera.project_ray_normal(at)
+	var hit: StringName = &""
+	var nearest := INF
+	for id in boxes:
+		var point: Variant = boxes[id].intersects_ray(from, along)
+		if point != null and from.distance_to(point) < nearest:
+			hit = id
+			nearest = from.distance_to(point)
+	return hit
+
+
+## Pixels from the tap to the outline of the box on screen.
+static func _miss(camera: Camera3D, at: Vector2, wall: Transform3D, box: AABB) -> float:
 	var corners := PackedVector2Array()
 	for index in 8:
-		corners.append(camera.unproject_position(box.get_endpoint(index)))
+		corners.append(camera.unproject_position(wall * box.get_endpoint(index)))
 	var outline := Geometry2D.convex_hull(corners)
-	if Geometry2D.is_point_in_polygon(at, outline):
-		return 0.0
 	var nearest := INF
 	for index in outline.size() - 1:
 		var close := Geometry2D.get_closest_point_to_segment(at, outline[index], outline[index + 1])

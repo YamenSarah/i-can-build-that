@@ -1,0 +1,118 @@
+"""Make the game's sounds from scratch, so they cost nothing and belong to the project.
+
+Run: python3 tools/make_sounds.py   (only needs Python; writes sounds/*.wav)
+"""
+
+import math
+import random
+import struct
+import wave
+from pathlib import Path
+
+RATE = 22050
+OUT = Path(__file__).resolve().parent.parent / "sounds"
+
+
+def silence(seconds):
+    return [0.0] * int(RATE * seconds)
+
+
+def mix(base, extra, at=0.0, gain=1.0):
+    start = int(RATE * at)
+    if len(base) < start + len(extra):
+        base.extend([0.0] * (start + len(extra) - len(base)))
+    for index, value in enumerate(extra):
+        base[start + index] += value * gain
+    return base
+
+
+def tone(freq, seconds, decay, end_freq=None, harmonics=((1, 1.0),)):
+    """A struck note: it starts loud and dies away. Each part is (multiple, loudness)."""
+    out, phase = [], 0.0
+    count = int(RATE * seconds)
+    for index in range(count):
+        along = index / count
+        phase += 2 * math.pi * (freq + ((end_freq or freq) - freq) * along) / RATE
+        loud = math.exp(-decay * index / RATE)
+        out.append(loud * sum(gain * math.sin(phase * times) for times, gain in harmonics))
+    return out
+
+
+def noise(rng, seconds, decay, low_pass):
+    """A burst of noise. low_pass is 0 to 1, and lower is duller."""
+    out, last = [], 0.0
+    for index in range(int(RATE * seconds)):
+        last += low_pass * (rng.uniform(-1, 1) - last)
+        out.append(last * math.exp(-decay * index / RATE))
+    return out
+
+
+def knock(rng, pitch=1.0):
+    """A hammer on wood."""
+    out = tone(240 * pitch, 0.16, 38, 190 * pitch, ((1, 0.8), (2.7, 0.35), (4.9, 0.15)))
+    return mix(out, noise(rng, 0.05, 90, 0.5), gain=0.9)
+
+
+def creak(rng, seconds):
+    """Wood groaning: quick little slips that speed up as it gives way."""
+    out, at = silence(seconds), 0.0
+    while at < seconds - 0.08:
+        along = at / seconds
+        slip = tone(150 + 170 * along + rng.uniform(-20, 20), 0.05, 60, None, ((1, 0.7), (3.1, 0.4)))
+        mix(out, slip, at, 0.35 + 0.5 * along)
+        at += 0.055 - 0.035 * along + rng.uniform(0, 0.012)
+    return out
+
+
+def glass(rng):
+    out = noise(rng, 0.12, 30, 0.95)
+    for _ in range(26):
+        ping = tone(rng.uniform(2300, 6800), 0.25, rng.uniform(14, 34))
+        mix(out, ping, rng.uniform(0, 0.4) ** 1.4, rng.uniform(0.08, 0.28))
+    return out
+
+
+def chime(notes, gap, decay=6.0):
+    out = []
+    for index, freq in enumerate(notes):
+        mix(out, tone(freq, 0.6, decay, None, ((1, 0.7), (2, 0.2), (3, 0.08))), gap * index, 0.6)
+    return out
+
+
+def save(name, samples):
+    # Even out the loudness, and fade the end so nothing clicks.
+    peak = max(abs(value) for value in samples)
+    fade = int(RATE * 0.01)
+    data = bytearray()
+    for index, value in enumerate(samples):
+        edge = min(1.0, (len(samples) - index) / fade)
+        data += struct.pack("<h", int(value / peak * 0.8 * edge * 32767))
+    with wave.open(str(OUT / f"{name}.wav"), "wb") as file:
+        file.setnchannels(1)
+        file.setsampwidth(2)
+        file.setframerate(RATE)
+        file.writeframes(bytes(data))
+
+
+def main():
+    rng = random.Random(7)
+    OUT.mkdir(exist_ok=True)
+    save("place", mix(knock(rng), knock(rng, 1.12), 0.13, 0.9))
+    save("pull", mix(creak(rng, 0.16), knock(rng, 0.8), 0.15, 0.6))
+    roof = tone(78, 0.5, 9, 48, ((1, 1.0), (2.1, 0.3)))
+    save("roof", mix(mix(roof, noise(rng, 0.3, 16, 0.12), gain=1.6), knock(rng, 0.7), 0.02, 0.4))
+    save("creak", creak(rng, 0.75))
+    save("glass", glass(rng))
+    save("rewind", tone(300, 0.22, 7, 620, ((1, 0.6), (2, 0.15))))
+    hammer = silence(0.1)
+    for index in range(7):
+        mix(hammer, knock(rng, rng.uniform(0.85, 1.2)), index * 0.17 + rng.uniform(0, 0.04), 0.8)
+    save("hammer", hammer)
+    save("right", chime([523.25], 0.1, 9))
+    save("wrong", tone(170, 0.25, 12, 130, ((1, 0.8), (2, 0.2))))
+    save("goal", chime([523.25, 659.25, 783.99], 0.1))
+    save("passed", chime([523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5], 0.13, 4.5))
+
+
+if __name__ == "__main__":
+    main()

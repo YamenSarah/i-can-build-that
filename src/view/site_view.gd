@@ -7,35 +7,16 @@ const INCH := LumberMesh.INCH
 
 func _init() -> void:
 	name = "Site"
-	var depth := RoofView.DEPTH
-	var middle := -depth / 2.0
-	var wood := Color(0.74, 0.58, 0.39)
-	# Floor and skids sit just below the wall's zero line.
-	_box(Vector3(100, 0.75, depth + 8.0), Vector3(0, -0.4, middle), Color(0.79, 0.66, 0.46))
-	_box(Vector3(100, 5.5, 1.5), Vector3(0, -3.5, 3.2), wood)
-	_box(Vector3(100, 5.5, 1.5), Vector3(0, -3.5, -depth - 3.2), wood)
-	for x: float in [-49.2, 49.2]:
-		_box(Vector3(1.5, 5.5, depth + 5.0), Vector3(x, -3.5, middle), wood)
-	for x: float in [-36.0, 0.0, 36.0]:
-		_box(Vector3(5.5, 3.5, depth + 14.0), Vector3(x, -8.0, middle), Color(0.45, 0.42, 0.30))
-	_box(Vector3(136, 4, depth + 44.0), Vector3(0, -11.7, middle), Color(0.60, 0.59, 0.56))
-	_box(Vector3(3000, 2, 3000), Vector3(0, -11.5, 0), Color(0.30, 0.42, 0.22))
-	_back_wall(depth, Color(0.70, 0.56, 0.39))
+	_box(Vector3(4000, 2, 4000), Vector3(0, -11.5, 0), Color(0.30, 0.42, 0.22))
+	add_child(OfficeBase.new(96.0, 84.0, 78.0))
 	_tree(Vector3(-210, -10, -210), 1.2)
 	_tree(Vector3(170, -10, -260), 1.5)
-	_tree(Vector3(270, -10, -170), 1.0)
+	_tree(Vector3(270, -10, -330), 1.0)
 	_tree(Vector3(-330, -10, -300), 1.6)
 	_tree(Vector3(20, -10, -380), 1.4)
+	_tree(Vector3(520, -10, -340), 1.5)
+	_tree(Vector3(760, -10, -300), 1.2)
 	_lights()
-
-
-func _back_wall(depth: float, color: Color) -> void:
-	var top := RoofView.BACK_HEIGHT
-	var z := -depth
-	_box(Vector3(96, 1.5, 3.5), Vector3(0, 0.75, z), color)
-	_box(Vector3(96, 3.0, 3.5), Vector3(0, top - 1.5, z), color)
-	for x: float in [-47.25, -32, -16, 0, 16, 32, 47.25]:
-		_box(Vector3(1.5, top - 4.5, 3.5), Vector3(x, (top - 1.5) / 2.0, z), color)
 
 
 func _tree(at: Vector3, size: float) -> void:

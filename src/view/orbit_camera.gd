@@ -9,15 +9,18 @@ const YAW_LIMIT := deg_to_rad(80.0)
 const PITCH_MIN := deg_to_rad(-4.0)
 const PITCH_MAX := deg_to_rad(65.0)
 const NEAREST := 1.6
-const FARTHEST := 8.0
+const FARTHEST := 11.0
 
 var focus := Vector3(0.0, 1.38, -0.1)
+## The direction the wall in question faces. Looking around is limited to either side of it.
+var facing := 0.0
 var yaw := deg_to_rad(-22.0)
 var pitch := deg_to_rad(9.0)
 var distance := 5.0
 
 var _pressed_at := Vector2.INF
 var _dragging := false
+var _glide: Tween
 var _touches: Dictionary[int, Vector2] = {}
 
 
@@ -49,13 +52,36 @@ func _unhandled_input(event: InputEvent) -> void:
 			orbit(event.relative)
 
 
+## Move smoothly to look at another wall.
+func go_to(spot: Vector3, wall_facing: float, new_yaw: float, new_distance: float) -> void:
+	_stop_glide()
+	var from := [focus, facing + yaw, pitch, distance]
+	var to := [spot, wall_facing + new_yaw, deg_to_rad(9.0), new_distance]
+	facing = wall_facing
+	var step := func(along: float) -> void:
+		focus = (from[0] as Vector3).lerp(to[0], along)
+		yaw = lerpf(from[1], to[1], along) - facing
+		pitch = lerpf(from[2], to[2], along)
+		distance = lerpf(from[3], to[3], along)
+		_place()
+	_glide = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_glide.tween_method(step, 0.0, 1.0, 1.4)
+
+
+func _stop_glide() -> void:
+	if _glide:
+		_glide.kill()
+
+
 func orbit(pixels: Vector2) -> void:
+	_stop_glide()
 	yaw = clampf(yaw - pixels.x * 0.006, -YAW_LIMIT, YAW_LIMIT)
 	pitch = clampf(pitch + pixels.y * 0.006, PITCH_MIN, PITCH_MAX)
 	_place()
 
 
 func zoom(factor: float) -> void:
+	_stop_glide()
 	distance = clampf(distance * factor, NEAREST, FARTHEST)
 	_place()
 
@@ -100,6 +126,6 @@ func _mouse_button(event: InputEventMouseButton) -> void:
 
 
 func _place() -> void:
-	var direction := Vector3.BACK.rotated(Vector3.RIGHT, -pitch).rotated(Vector3.UP, yaw)
+	var direction := Vector3.BACK.rotated(Vector3.RIGHT, -pitch).rotated(Vector3.UP, facing + yaw)
 	position = focus + direction * distance
 	look_at_from_position(position, focus)

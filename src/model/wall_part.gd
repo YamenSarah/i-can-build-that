@@ -22,8 +22,7 @@ var layers: int
 
 
 static func make(
-	part_id: StringName, part_kind: Kind, part_rect: Rect2,
-	width := 3.5, height := 1.5, count := 1
+	part_id: StringName, part_kind: Kind, part_rect: Rect2, width := 3.5, height := 1.5, count := 1
 ) -> WallPart:
 	var part := WallPart.new()
 	part.id = part_id

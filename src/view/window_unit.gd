@@ -1,21 +1,31 @@
 class_name WindowUnit
 extends Node3D
-## The window itself. It waits beside the wall, slides in, and cracks if the wall sags onto it.
+## The window or door itself. It waits beside the wall, slides in, and cracks if the wall
+## sags onto it.
+
+signal broke
 
 const INCH := LumberMesh.INCH
 const FRAME_COLOR := Color(0.95, 0.95, 0.93)
 
 enum Place { WAITING, IN_WALL, BLOCKED, FALLEN }
 
-var cracked := false
+var cracked := false:
+	set(value):
+		if value and not cracked:
+			broke.emit()
+		cracked = value
 var place := Place.WAITING
 
 var _cracks := MeshInstance3D.new()
-var _size := WindowWallPlan.OPENING.size - Vector2(1.0, 1.0)
+var _plan: WallPlan
+var _size: Vector2
 
 
-func _init() -> void:
+func _init(plan: WallPlan) -> void:
 	name = "Window"
+	_plan = plan
+	_size = plan.opening.size - Vector2(1.0, 1.0)
 	var frame := StandardMaterial3D.new()
 	frame.albedo_color = FRAME_COLOR
 	frame.roughness = 0.5
@@ -32,6 +42,13 @@ func _init() -> void:
 	_box(Vector3(bar, _size.y - bar * 2.0, 3.0), Vector3(-half.x + bar / 2.0, 0, 0), frame)
 	_box(Vector3(1.2, _size.y - bar * 2.0, 1.6), Vector3.ZERO, frame)
 	_box(Vector3(_size.x - bar * 2.0, _size.y - bar * 2.0, 0.3), Vector3.ZERO, glass)
+	if not plan.has_sill:
+		# A door: solid panels at the bottom, and a handle on each side.
+		var panel := StandardMaterial3D.new()
+		panel.albedo_color = Color(0.20, 0.42, 0.47)
+		_box(Vector3(_size.x - 4.0, 24.0, 1.4), Vector3(0, -half.y + 14.0, 0), panel)
+		_box(Vector3(1.0, 6.0, 3.4), Vector3(3.0, -4.0, 0), panel)
+		_box(Vector3(1.0, 6.0, 3.4), Vector3(-3.0, -4.0, 0), panel)
 	_cracks.mesh = _crack_mesh()
 	_cracks.visible = false
 	add_child(_cracks)
@@ -62,7 +79,7 @@ func _crack_mesh() -> ArrayMesh:
 	var limit := _size / 2.0 - Vector2(2, 2)
 	for pane: float in [-1.0, 1.0]:
 		for index in 9:
-			var at := Vector2(pane * 9.0, limit.y)
+			var at := Vector2(pane * _size.x * 0.19, limit.y)
 			var angle := -PI * (0.08 + 0.84 * index / 8.0)
 			for step in 9:
 				angle += random.randf_range(-0.35, 0.35)
@@ -86,19 +103,17 @@ func _crack_line(tool: SurfaceTool, from: Vector2, to: Vector2, thick: float) ->
 
 
 func _target() -> Transform3D:
-	var middle := LumberMesh.to_world(WindowWallPlan.OPENING.get_center())
+	var middle := LumberMesh.to_local_point(_plan, _plan.opening.get_center())
 	match place:
 		Place.IN_WALL:
 			return Transform3D(Basis.IDENTITY, middle)
 		Place.BLOCKED:
 			return Transform3D(Basis.IDENTITY, middle + Vector3(0, 0, 0.35))
 		Place.FALLEN:
-			return Transform3D(
-				Basis(Vector3.RIGHT, -PI / 2.0 + 0.04), Vector3(0, 0.03, 0.85)
-			)
+			return Transform3D(Basis(Vector3.RIGHT, -PI / 2.0 + 0.04), Vector3(0, 0.03, 0.85))
 	return Transform3D(
 		Basis(Vector3.UP, -0.5) * Basis(Vector3.RIGHT, -0.12),
-		Vector3(2.25, _size.y / 2.0 * INCH - 0.28, 0.45)
+		Vector3((_plan.width + _size.x) / 2.0 * INCH + 0.4, _size.y / 2.0 * INCH - 0.28, 0.45)
 	)
 
 

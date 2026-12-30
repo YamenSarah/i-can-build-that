@@ -58,6 +58,8 @@ func _run(parts: Array[WallPart], loads: Array[PointLoad]) -> LoadReport:
 			_report.falling.append(part.id)
 	for point in loads:
 		if _arrivals.has(point.part_id):
+			if not point.part_id in _report.landed_on:
+				_report.landed_on.append(point.part_id)
 			_arrive(point.part_id, point.x, _part(point.part_id).top() + 4.0, point.pounds)
 	# Highest first: hand the weight down.
 	for index in range(_parts.size() - 1, -1, -1):
@@ -159,7 +161,7 @@ func _pass_down_post(part: WallPart, arrivals: Array) -> void:
 	var below: WallPart = supports[0].part
 	var end := Vector2(x, below.middle().y if below.is_horizontal() else below.top())
 	_flow(part.id, start, end, pounds)
-	_arrive(below.id, x, end.y, pounds)
+	_hand_to(part, below, x, end.y, pounds)
 
 
 ## Share loads on a horizontal part between the supports on either side of each load.
@@ -243,7 +245,15 @@ func _hand_over(
 	var y := part.middle().y
 	if absf(from_x - to_x) > TOUCH:
 		_flow(part.id, Vector2(from_x, y), Vector2(to_x, y), pounds)
-	_arrive(support.part.id, to_x, y, pounds)
+	_hand_to(part, support.part, to_x, y, pounds)
+
+
+func _hand_to(part: WallPart, below: WallPart, x: float, y: float, pounds: float) -> void:
+	if pounds > 0.5:
+		var next: Array = _report.handoffs.get_or_add(part.id, [])
+		if not below.id in next:
+			next.append(below.id)
+	_arrive(below.id, x, y, pounds)
 
 
 func _bending_cause(part: WallPart, span: LoadReport.Span) -> LoadReport.Cause:
@@ -253,8 +263,10 @@ func _bending_cause(part: WallPart, span: LoadReport.Span) -> LoadReport.Cause:
 		return LoadReport.Cause.SILL_OVERLOADED
 	for other in _parts:
 		if (
-			other.kind == WallPart.Kind.BEAM and not _standing[other.id]
-			and other.left() < span.to_x and other.right() > span.from_x
+			other.kind == WallPart.Kind.BEAM
+			and not _standing[other.id]
+			and other.left() < span.to_x
+			and other.right() > span.from_x
 		):
 			return LoadReport.Cause.BEAM_NOT_SUPPORTED
 	return LoadReport.Cause.GAP_TOO_WIDE

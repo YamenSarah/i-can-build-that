@@ -1,207 +1,198 @@
 class_name WindowWallLevel
 extends RefCounted
-## The rules of the window wall level: what the player may do, and what happens next.
+## The story of the window wall: which wall the player is on and what they may do there.
 ## Knows nothing about graphics, so tests can play the whole level without a screen.
 
 signal changed
+signal happened(what: Happening)
 
-enum Phase { FRAME, FIX, EXPLORE, DONE }
-enum Tool { PULL, STUD, SMALL_BEAM, BIG_BEAM }
-enum Outcome { NOT_TESTED, HOLDS, FAILS, WINDOW_BLOCKED, WINDOW_FELL }
+enum Phase {
+	## Follow the plan on the front wall.
+	FRAME,
+	## Work out how to hold up the window.
+	FIX,
+	## Pull the front wall apart.
+	EXPLORE,
+	## Find out that the side window needs no header.
+	SIDE,
+	## The crew copies the front wall onto the neighbors' offices.
+	CREW,
+	## Trace the weight for the inspector.
+	INSPECT,
+	DONE,
+}
+enum Happening { PLACED, PULLED, ROOF_SET, REWOUND, GOAL, MOVED_ON, TRACED, TRACED_WRONG }
 
-
-class Snapshot:
-	var parts: Dictionary[StringName, WallPart]
-	var roof_on: bool
-	var pulled: StringName
-	var pulled_pounds: float
-
+const Q_COUNT := 2
 
 var phase := Phase.FRAME
-var parts: Dictionary[StringName, WallPart] = {}
-var roof_on := false
-var outcome := Outcome.NOT_TESTED
-var report := LoadReport.new()
-## The last part pulled while the roof was on, and what it was carrying.
-var pulled: StringName
-var pulled_pounds := 0.0
+var front := WallSite.new(WallPlan.front())
+var side: WallSite
+var door: WallSite
 var goal_pulled_header := false
 var goal_pulled_spare := false
-
-var _history: Array[Snapshot] = []
-
-
-func _init() -> void:
-	for part in WindowWallPlan.starting_parts():
-		parts[part.id] = part
+var goal_pulled_side_header := false
+var trace: WeightTrace
+var last_answer := WeightTrace.Answer.RIGHT
+var last_tapped: StringName
+var questions_answered := 0
 
 
-func beam() -> WallPart:
-	return parts.get(WindowWallPlan.BEAM)
+## The wall the player is working on.
+func site() -> WallSite:
+	if phase == Phase.SIDE:
+		return side
+	if phase == Phase.CREW:
+		return door
+	return front
 
 
-func is_broken() -> bool:
-	return outcome in [Outcome.FAILS, Outcome.WINDOW_FELL]
-
-
-func window_is_in() -> bool:
-	return roof_on and outcome != Outcome.WINDOW_BLOCKED
-
-
-func can_rewind() -> bool:
-	return not _history.is_empty()
-
-
-func tools() -> Array[Tool]:
+func tools() -> Array[WallSite.Tool]:
+	var found: Array[WallSite.Tool] = [WallSite.Tool.PULL, WallSite.Tool.STUD]
 	if phase == Phase.FRAME:
-		return [Tool.PULL, Tool.STUD]
-	return [Tool.PULL, Tool.STUD, Tool.SMALL_BEAM, Tool.BIG_BEAM]
+		return found
+	if is_tracing() or phase == Phase.DONE:
+		return []
+	for tool in WallSite.BEAM_SIZES:
+		if WallSite.BEAM_SIZES[tool] in site().plan.beams:
+			found.append(tool)
+	return found
 
 
-## The pieces this tool could add right now, keyed by spot.
-func spots_for(tool: Tool) -> Dictionary[StringName, WallPart]:
-	var spots: Dictionary[StringName, WallPart] = {}
-	if is_broken() or not tool in tools():
-		return spots
-	match tool:
-		Tool.STUD:
-			for id in WindowWallPlan.vertical_spots():
-				var part := WindowWallPlan.vertical(id, beam())
-				var needs_plan := part.kind in [WallPart.Kind.JACK_STUD, WallPart.Kind.WINDOW_POST]
-				if phase == Phase.FRAME and needs_plan:
-					continue
-				if part.kind == WallPart.Kind.WINDOW_POST and window_is_in():
-					continue
-				if not parts.has(id) and _is_clear(part):
-					spots[id] = part
-		Tool.SMALL_BEAM, Tool.BIG_BEAM:
-			if not beam():
-				spots[WindowWallPlan.BEAM] = WindowWallPlan.beam_of(
-					WindowWallPlan.BeamSize.ONE_2X4 if tool == Tool.SMALL_BEAM
-					else WindowWallPlan.BeamSize.TWO_2X6
-				)
-	return spots
+func is_tracing() -> bool:
+	return phase == Phase.INSPECT
 
 
-func place(tool: Tool, spot: StringName) -> bool:
+func spots_for(tool: WallSite.Tool) -> Dictionary[StringName, WallPart]:
+	if not tool in tools():
+		return {}
+	return site().spots_for(tool, phase == Phase.FRAME)
+
+
+func place(tool: WallSite.Tool, spot: StringName) -> bool:
 	var spots := spots_for(tool)
 	if not spots.has(spot):
 		return false
-	_remember()
-	parts[spot] = spots[spot]
-	if spot == WindowWallPlan.BEAM:
-		_recut_posts()
-	pulled = &""
-	_settle()
+	site().place(spots[spot])
+	_after(Happening.PLACED)
 	return true
 
 
-func can_pull(id: StringName) -> bool:
-	return (
-		parts.has(id) and not is_broken()
-		and not id in [WindowWallPlan.TOP_PLATE, WindowWallPlan.BOTTOM_PLATE]
-	)
-
-
 func pull(id: StringName) -> bool:
-	if not can_pull(id):
+	if not WallSite.Tool.PULL in tools() or not site().pull(id):
 		return false
-	_remember()
-	pulled = id if roof_on else &""
-	pulled_pounds = report.carried_by(id)
-	parts.erase(id)
-	_settle()
-	_check_goals(id)
-	changed.emit()
+	var met_goal := _check_goals(id)
+	_after(Happening.PULLED)
+	if met_goal:
+		happened.emit(Happening.GOAL)
 	return true
 
 
 func set_roof() -> bool:
-	if roof_on:
+	if tools().is_empty() or not site().set_roof():
 		return false
-	_remember()
-	roof_on = true
-	pulled = &""
-	_settle()
+	_after(Happening.ROOF_SET)
 	return true
 
 
-## Undo the last step. Always free.
+func can_rewind() -> bool:
+	return not tools().is_empty() and site().can_rewind()
+
+
 func rewind() -> bool:
-	if _history.is_empty():
+	if not can_rewind():
 		return false
-	var last: Snapshot = _history.pop_back()
-	parts = last.parts
-	roof_on = last.roof_on
-	pulled = last.pulled
-	pulled_pounds = last.pulled_pounds
-	_settle()
+	site().rewind()
+	_after(Happening.REWOUND)
 	return true
 
 
-func _remember() -> void:
-	var snapshot := Snapshot.new()
-	snapshot.parts = parts.duplicate()
-	snapshot.roof_on = roof_on
-	snapshot.pulled = pulled
-	snapshot.pulled_pounds = pulled_pounds
-	_history.append(snapshot)
+## Whether this part of the level is finished, so the player can go on when they like.
+func can_move_on() -> bool:
+	if site().outcome != WallSite.Outcome.HOLDS:
+		return false
+	match phase:
+		Phase.EXPLORE:
+			return goal_pulled_header and goal_pulled_spare
+		Phase.SIDE:
+			return goal_pulled_side_header
+		Phase.CREW:
+			return true
+		Phase.INSPECT:
+			return trace.is_finished()
+	return false
 
 
-func _is_clear(part: WallPart) -> bool:
-	var room := part.rect.grow(-0.1)
-	return not parts.values().any(
-		func(other: WallPart) -> bool: return other.rect.intersects(room)
-	)
+func move_on() -> bool:
+	if not can_move_on():
+		return false
+	match phase:
+		Phase.EXPLORE:
+			side = WallSite.new(WallPlan.side())
+			side.parts[WallPlan.BEAM] = side.plan.beam_of(WallPlan.BeamSize.TWO_2X6)
+			for id: StringName in [&"jack_left", &"jack_right"]:
+				side.parts[id] = side.plan.vertical(id, side.beam())
+			side.roof_on = true
+			side.settle()
+			phase = Phase.SIDE
+		Phase.SIDE:
+			door = WallSite.new(WallPlan.door())
+			door.copy_from(front)
+			phase = Phase.CREW
+		Phase.CREW:
+			phase = Phase.INSPECT
+			trace = WeightTrace.new(front.report, &"jack_left")
+			last_tapped = &""
+		Phase.INSPECT:
+			questions_answered += 1
+			last_tapped = &""
+			if questions_answered < Q_COUNT:
+				trace = WeightTrace.new(front.report, _busiest_cripple())
+			else:
+				phase = Phase.DONE
+	_after(Happening.MOVED_ON)
+	return true
 
 
-## A new beam changes how long the posts under it need to be.
-func _recut_posts() -> void:
-	for id: StringName in parts.keys():
-		if parts[id].kind in [WallPart.Kind.JACK_STUD, WallPart.Kind.WINDOW_POST]:
-			parts[id] = WindowWallPlan.vertical(id, beam())
+## Answer the inspector by tapping the next piece the weight goes through.
+func trace_through(id: StringName) -> void:
+	if not is_tracing() or trace.is_finished() or not front.parts.has(id):
+		return
+	last_tapped = id
+	last_answer = trace.tap(id)
+	var right := last_answer in [WeightTrace.Answer.RIGHT, WeightTrace.Answer.FINISHED]
+	_after(Happening.TRACED if right else Happening.TRACED_WRONG)
+	if last_answer == WeightTrace.Answer.FINISHED:
+		happened.emit(Happening.GOAL)
 
 
-func _opening_is_clear() -> bool:
-	var room := WindowWallPlan.OPENING.grow(-0.1)
-	return not parts.values().any(
-		func(part: WallPart) -> bool: return part.rect.intersects(room)
-	)
-
-
-## Work out what the wall does now.
-func _settle() -> void:
-	report = LoadReport.new()
-	outcome = Outcome.NOT_TESTED
-	if roof_on:
-		var clear := _opening_is_clear()
-		var loads := WindowWallPlan.roof_loads()
-		if clear:
-			loads.append_array(WindowWallPlan.window_loads())
-		var wood: Array[WallPart] = []
-		wood.assign(parts.values())
-		report = LoadSolver.solve(wood, loads)
-		if not report.holds():
-			outcome = Outcome.FAILS
-		elif not clear:
-			outcome = Outcome.WINDOW_BLOCKED
-		elif not parts.has(WindowWallPlan.SILL):
-			outcome = Outcome.WINDOW_FELL
-		else:
-			outcome = Outcome.HOLDS
-	if phase == Phase.FRAME and is_broken():
+func _after(what: Happening) -> void:
+	if phase == Phase.FRAME and front.is_broken():
 		phase = Phase.FIX
-	elif phase == Phase.FIX and outcome == Outcome.HOLDS:
+	elif phase == Phase.FIX and front.outcome == WallSite.Outcome.HOLDS:
 		phase = Phase.EXPLORE
+	happened.emit(what)
 	changed.emit()
 
 
-func _check_goals(id: StringName) -> void:
-	if phase != Phase.EXPLORE or not roof_on:
-		return
-	if id == WindowWallPlan.BEAM and outcome == Outcome.FAILS:
-		goal_pulled_header = true
-	elif outcome == Outcome.HOLDS:
-		goal_pulled_spare = true
-	if goal_pulled_header and goal_pulled_spare:
-		phase = Phase.DONE
+func _check_goals(id: StringName) -> bool:
+	var before := [goal_pulled_header, goal_pulled_spare, goal_pulled_side_header]
+	var holds := site().outcome == WallSite.Outcome.HOLDS
+	if site().roof_on and phase == Phase.EXPLORE:
+		if id == WallPlan.BEAM and site().outcome == WallSite.Outcome.FAILS:
+			goal_pulled_header = true
+		elif holds:
+			goal_pulled_spare = true
+	elif phase == Phase.SIDE and id == WallPlan.BEAM and holds:
+		goal_pulled_side_header = true
+	return before != [goal_pulled_header, goal_pulled_spare, goal_pulled_side_header]
+
+
+## The short stud under the window that carries the most.
+func _busiest_cripple() -> StringName:
+	var best: StringName
+	for part: WallPart in front.parts.values():
+		if part.kind == WallPart.Kind.CRIPPLE:
+			if not best or front.report.carried_by(part.id) > front.report.carried_by(best):
+				best = part.id
+	return best
