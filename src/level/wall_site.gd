@@ -159,7 +159,8 @@ func settle() -> void:
 	var wood: Array[WallPart] = []
 	wood.assign(parts.values())
 	report = LoadSolver.solve(wood, loads)
-	if not report.holds():
+	# A beam with nothing under it comes down even when no weight rests on it.
+	if not report.holds() or WallPlan.BEAM in report.falling:
 		outcome = Outcome.FAILS
 	elif not clear:
 		outcome = Outcome.WINDOW_BLOCKED

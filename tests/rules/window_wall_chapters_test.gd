@@ -22,6 +22,16 @@ func test_side_window_does_not_need_its_header() -> void:
 	assert_bool(level.can_move_on()).is_true()
 
 
+func test_side_header_still_needs_something_under_it() -> void:
+	LevelSteps.reach_side(level)
+	level.pull(&"jack_left")
+	level.pull(&"jack_right")
+	assert_bool(level.side.is_broken()).is_true()
+	assert_str(WindowWallText.message(level)).contains("dropped onto the window")
+	assert_bool(level.pull(&"beam")).is_false()
+	assert_bool(level.can_move_on()).is_false()
+
+
 func test_crew_copies_the_front_wall_piece_by_piece() -> void:
 	LevelSteps.reach_crew(level, [&"king_left"])
 	for id: StringName in level.door.plan.spots:

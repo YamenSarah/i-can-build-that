@@ -169,6 +169,11 @@ static func _failure(level: WindowWallLevel) -> String:
 			+ "The beam came down with the roof. Its ends need something to stand on. "
 			+ "Rewind and try again."
 		)
+	if WallPlan.BEAM in site.report.falling:
+		return (
+			"The wall can stand without that beam, but the beam can't hang in the air. "
+			+ "It dropped onto the window. Rewind."
+		)
 	if site.report.has_cause(LoadReport.Cause.BEAM_TOO_SMALL):
 		return (
 			pulled
