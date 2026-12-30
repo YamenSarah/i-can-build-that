@@ -115,7 +115,15 @@ func is_last() -> bool:
 	return current >= joints.size() - 1
 
 
+## Take out a bent or half driven nail, so the next tap starts a fresh one.
+func drop_open_nail() -> void:
+	if open_nail():
+		nails.pop_back()
+		streak = 0
+
+
 func next_joint() -> void:
+	drop_open_nail()
 	current = mini(current + 1, joints.size() - 1)
 	var nailed := 0
 	for index in joints.size():

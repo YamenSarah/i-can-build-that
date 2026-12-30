@@ -135,6 +135,9 @@ func _on_happened(what: WindowWallLevel.Happening) -> void:
 			sounds.play(&"pull")
 		WindowWallLevel.Happening.REWOUND:
 			sounds.play(&"rewind")
+			if level.is_nailing():
+				_nailing.put_tools_away()
+				_look_at_stud(0.35)
 		WindowWallLevel.Happening.TRACED:
 			sounds.play(&"right", 1.0 + 0.12 * (level.trace.path.size() - 1))
 			if _inspector:

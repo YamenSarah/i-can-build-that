@@ -140,6 +140,7 @@ func nail_or_test() -> void:
 		nails.go_to_first_loose()
 		_after(Happening.LAID_DOWN)
 		return
+	nails.drop_open_nail()
 	nail_step = NailStep.TESTED
 	_after(Happening.GUST)
 

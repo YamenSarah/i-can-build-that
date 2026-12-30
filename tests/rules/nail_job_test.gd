@@ -141,3 +141,13 @@ func test_skipping_every_stud_is_allowed_and_earns_no_gun() -> void:
 	assert_bool(job.has_gun).is_false()
 	level.nail_or_test()
 	assert_int(job.loose().size()).is_equal(6)
+
+
+func test_moving_on_leaves_no_half_driven_nail_behind() -> void:
+	_hammer(1.0)
+	level.move_on()
+	assert_object(job.open_nail()).is_null()
+	assert_int(_hammer(NailJob.BEAT)).is_equal(NailJob.Hit.STARTED)
+	assert_int(job.nails[-1].joint).is_equal(1)
+	level.nail_or_test()
+	assert_array(job.nails).is_empty()
