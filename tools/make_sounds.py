@@ -72,6 +72,20 @@ def glass(rng):
     return out
 
 
+def gust(rng, seconds):
+    """Wind: dull noise that swells, wavers and dies away."""
+    out, slow, fast = [], 0.0, 0.0
+    count = int(RATE * seconds)
+    for index in range(count):
+        along = index / count
+        swell = math.sin(math.pi * along) ** 1.3
+        waver = 0.75 + 0.25 * math.sin(along * 31 + 2 * math.sin(along * 9))
+        fast += (0.03 + 0.10 * swell * waver) * (rng.uniform(-1, 1) - fast)
+        slow += 0.006 * (fast - slow)
+        out.append((fast - slow) * swell * waver)
+    return out
+
+
 def chime(notes, gap, decay=6.0):
     out = []
     for index, freq in enumerate(notes):
@@ -108,6 +122,14 @@ def main():
     for index in range(7):
         mix(hammer, knock(rng, rng.uniform(0.85, 1.2)), index * 0.17 + rng.uniform(0, 0.04), 0.8)
     save("hammer", hammer)
+    # A hammer on a nail: a bright ping over a dull knock.
+    ping = tone(1850, 0.12, 45, None, ((1, 0.5), (1.52, 0.35), (2.31, 0.2)))
+    save("hit", mix(knock(rng, 0.8), ping, gain=0.45))
+    save("bend", tone(900, 0.35, 9, 420, ((1, 0.6), (1.5, 0.4), (2.7, 0.2))))
+    split = mix(noise(rng, 0.18, 22, 0.8), noise(rng, 0.08, 50, 0.9), 0.07)
+    save("split", mix(split, tone(420, 0.1, 40, 180), gain=0.7))
+    save("gun", mix(mix(noise(rng, 0.2, 28, 0.6), knock(rng, 0.7), gain=1.2), noise(rng, 0.2, 20, 0.95), 0.05, 0.35))
+    save("wind", gust(rng, 2.6))
     save("right", chime([523.25], 0.1, 9))
     save("wrong", tone(170, 0.25, 12, 130, ((1, 0.8), (2, 0.2))))
     save("goal", chime([523.25, 659.25, 783.99], 0.1))

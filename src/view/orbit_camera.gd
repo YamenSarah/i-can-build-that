@@ -3,6 +3,8 @@ extends Camera3D
 ## One finger or the mouse orbits, pinch or the wheel zooms, and a tap picks something.
 
 signal tapped(screen_position: Vector2)
+## The moment a finger or the mouse button goes down. Only sent while held still.
+signal pressed(screen_position: Vector2)
 
 const TAP_SLOP := 12.0
 const YAW_LIMIT := deg_to_rad(80.0)
@@ -16,6 +18,8 @@ const GLIDE := 1.4
 var focus := Vector3(0.0, 1.38, -0.1)
 ## The direction the wall in question faces. Looking around is limited to either side of it.
 var facing := 0.0
+## Stops the player looking around, so quick taps never turn the view.
+var held_still := false
 var yaw := deg_to_rad(-22.0)
 var pitch := deg_to_rad(9.0)
 var distance := 5.0
@@ -44,6 +48,11 @@ func _fit_screen() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
+	if held_still:
+		var button := event as InputEventMouseButton
+		if button and button.pressed and button.button_index == MOUSE_BUTTON_LEFT:
+			pressed.emit(button.position)
+		return
 	if event is InputEventScreenTouch:
 		_track_touch(event)
 	elif event is InputEventScreenDrag:
@@ -58,18 +67,25 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 ## Move smoothly to look at another wall.
-func go_to(spot: Vector3, wall_facing: float, new_yaw: float, new_distance: float) -> void:
+func go_to(
+	spot: Vector3,
+	wall_facing: float,
+	new_yaw: float,
+	new_distance: float,
+	new_pitch := deg_to_rad(9.0),
+	seconds := GLIDE
+) -> void:
 	yaw += facing - wall_facing
 	facing = wall_facing
 	_travel = _new_glide(_travel)
-	_travel.tween_property(self, "focus", spot, GLIDE)
-	_travel.parallel().tween_method(func(_along: float) -> void: _place(), 0.0, 1.0, GLIDE)
+	_travel.tween_property(self, "focus", spot, seconds)
+	_travel.parallel().tween_method(func(_along: float) -> void: _place(), 0.0, 1.0, seconds)
 	_swing = _new_glide(_swing)
-	_swing.tween_property(self, "yaw", new_yaw, GLIDE)
-	_swing.parallel().tween_property(self, "pitch", deg_to_rad(9.0), GLIDE)
-	_swing.parallel().tween_property(self, "distance", new_distance, GLIDE)
+	_swing.tween_property(self, "yaw", new_yaw, seconds)
+	_swing.parallel().tween_property(self, "pitch", new_pitch, seconds)
+	_swing.parallel().tween_property(self, "distance", new_distance, seconds)
 	# Last, so that the final frame shows where everything ended up.
-	_swing.parallel().tween_method(func(_along: float) -> void: _place(), 0.0, 1.0, GLIDE)
+	_swing.parallel().tween_method(func(_along: float) -> void: _place(), 0.0, 1.0, seconds)
 
 
 func _new_glide(old: Tween) -> Tween:

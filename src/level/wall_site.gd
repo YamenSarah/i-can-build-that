@@ -3,7 +3,7 @@ extends RefCounted
 ## One wall being built: its pieces, whether the roof is on, and how it is holding up.
 ## Knows nothing about graphics or the story, so tests can use it directly.
 
-enum Tool { PULL, STUD, SMALL_BEAM, BIG_BEAM, HUGE_BEAM }
+enum Tool { PULL, STUD, SMALL_BEAM, BIG_BEAM, HUGE_BEAM, HAMMER, NAIL_GUN }
 enum Outcome { NOT_TESTED, HOLDS, FAILS, WINDOW_BLOCKED, WINDOW_FELL }
 
 const BEAM_SIZES: Dictionary[Tool, WallPlan.BeamSize] = {

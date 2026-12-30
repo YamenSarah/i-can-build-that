@@ -31,6 +31,27 @@ static func reach_side(
 	for id in left_out:
 		level.pull(id)
 	level.move_on()
+	nail_everything(level)
+	level.nail_or_test()
+	level.move_on()
+
+
+## Put two good nails in every stud, with a steady hammer.
+static func nail_everything(level: WindowWallLevel) -> void:
+	level.nail_or_test()
+	level.nail_or_test()
+	nail_studs(level, level.nails.joints.size())
+
+
+## Nail this many studs by hand, moving along after each.
+static func nail_studs(level: WindowWallLevel, count: int) -> void:
+	var clock := 0.0
+	for index in count:
+		for z: float in [-0.7, 0.7]:
+			for blow in 4:
+				clock += NailJob.BEAT
+				level.tap_nail(level.nails.centers[index], z, clock)
+		level.move_on()
 
 
 static func reach_crew(

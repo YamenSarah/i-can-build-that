@@ -6,11 +6,13 @@ signal roof_landed
 ## The weight has just arrived on the wall as it is now.
 signal weight_applied
 signal glass_broke
+signal gust_over
 
 ## The window cracks once the wood above it has come down this far, in inches.
 const CRACK_AT := 3.0
 const TRACED := Color(0.95, 0.40, 0.05)
 const ASKED := Color(0.16, 0.45, 0.95)
+const GUST_SECONDS := 2.4
 
 var site: WallSite
 ## Null for the side wall, which sits under the front wall's roof.
@@ -19,10 +21,20 @@ var window: WindowUnit
 var weight := WeightView.new()
 var spot_boxes: Dictionary[StringName, AABB] = {}
 
+## Holds everything that moves with the wall when it is laid down or leans.
+var frame := Node3D.new()
+
 var _lumber: Dictionary[StringName, LumberMesh] = {}
 var _spots := Node3D.new()
 var _spot_material := StandardMaterial3D.new()
 var _asked_label := Label3D.new()
+## Holds the window, which leans with the wall but is not laid down with it.
+var _leaning := Node3D.new()
+var _laid := false
+## 0 is standing and 1 is flat on the ground.
+var _tip := 0.0
+var _lean := 0.0
+var _gust: Tween
 var _load_applied := false
 var _see_through := false
 var _asked: StringName
@@ -38,8 +50,11 @@ func _init(wall_site: WallSite, roof_view: RoofView = null) -> void:
 	_spot_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_spot_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_spot_material.albedo_color = Color(0.2, 0.6, 1.0, 0.4)
-	for node: Node3D in [window, weight, _spots, _asked_label]:
-		add_child(node)
+	add_child(frame)
+	add_child(_leaning)
+	_leaning.add_child(window)
+	for node: Node3D in [weight, _spots, _asked_label]:
+		frame.add_child(node)
 	if roof:
 		add_child(roof)
 		roof.landed.connect(roof_landed.emit)
@@ -74,13 +89,74 @@ func sync(animate := true) -> void:
 		if not _lumber.has(id):
 			_lumber[id] = LumberMesh.create(site.plan, site.parts[id], animate)
 			_lumber[id].set_see_through(_see_through)
-			add_child(_lumber[id])
+			frame.add_child(_lumber[id])
 	if roof:
-		roof.on_wall = site.roof_on
+		roof.on_wall = _is_loaded()
 	window.place = _window_place()
 	_load_applied = false
 	weight.show_report(site.report)
 	_update_glow()
+
+
+## Tip the wall forward onto the ground, or stand it up again.
+func lay_down(laid: bool) -> void:
+	_stop_gust()
+	_laid = laid
+	for node: LumberMesh in _lumber.values():
+		node.knocked = Vector2.ZERO
+	var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	# Lift the roof clear first, and bring it back last.
+	if laid:
+		tween.tween_interval(0.35)
+	tween.tween_property(self, "_tip", 1.0 if laid else 0.0, 0.9)
+	sync()
+
+
+## Blow on the standing wall. Loose studs, and how many nails each has, come out of place.
+func blow_gust(loose: Dictionary[StringName, int]) -> void:
+	_stop_gust()
+	_gust = create_tween()
+	var stays := loose.is_empty()
+	var sway := func(along: float) -> void:
+		var push := sin(along * PI) * (0.028 + 0.012 * sin(along * 38.0))
+		_lean = push if stays else maxf(push, ease(clampf(along * 1.5 - 0.5, 0, 1), 2.0) * 0.16)
+	_gust.tween_method(sway, 0.0, 1.0, GUST_SECONDS)
+	_gust.parallel().tween_callback(_knock_loose.bind(loose)).set_delay(GUST_SECONDS * 0.4)
+	_gust.tween_callback(gust_over.emit)
+
+
+func _stop_gust() -> void:
+	if _gust:
+		_gust.kill()
+	_lean = 0.0
+
+
+func _knock_loose(loose: Dictionary[StringName, int]) -> void:
+	for id in loose:
+		if _lumber.has(id):
+			var side := 1.0 if site.parts[id].middle().x > site.plan.width / 2.0 else -1.0
+			_lumber[id].knocked = (
+				Vector2(0.09, 0.0) if loose[id] > 0 else Vector2(side * 0.12, 1.66)
+			)
+
+
+func is_laid_down() -> bool:
+	return _laid
+
+
+func _is_loaded() -> bool:
+	return site.roof_on and not _laid
+
+
+func _place_frame() -> void:
+	var up := Vector3(sin(_lean), cos(_lean), 0.0)
+	var leaned := Transform3D(Basis(Vector3.RIGHT, up, Vector3.BACK), Vector3.ZERO)
+	_leaning.transform = leaned
+	# Flat, it rests just above the floor's edge.
+	var laid := Transform3D(Basis(Vector3.RIGHT, _tip * PI / 2.0), Vector3(0, _tip * 0.05, 0))
+	frame.transform = laid * leaned
+	if roof:
+		roof.sideways = sin(_lean) * site.plan.plate_top() * LumberMesh.INCH
 
 
 func show_spots(spots: Dictionary[StringName, WallPart]) -> void:
@@ -133,10 +209,12 @@ func drop_of(part_id: StringName, x: float) -> float:
 
 ## True once the weight has landed, for tests and screenshots.
 func is_settled() -> bool:
-	return _load_applied or not site.roof_on
+	return _load_applied or not _is_loaded()
 
 
 func _window_place() -> WindowUnit.Place:
+	if _laid:
+		return WindowUnit.Place.WAITING
 	match site.outcome:
 		WallSite.Outcome.NOT_TESTED:
 			return WindowUnit.Place.WAITING
@@ -163,12 +241,13 @@ func _update_glow() -> void:
 
 func _process(delta: float) -> void:
 	_time += delta
+	_place_frame()
 	_spot_material.albedo_color.a = 0.38 + 0.14 * sin(_time * 4.0)
 	if _asked_label.visible and _lumber.has(_asked):
 		_lumber[_asked].set_mark(ASKED, 0.6 + 0.25 * sin(_time * 5.0))
 	if roof:
 		roof.follow(_plate_drop, delta)
-	if not site.roof_on:
+	if not _is_loaded():
 		_apply_load(false)
 	elif not _load_applied and (not roof or roof.has_landed()):
 		_apply_load(true)
@@ -178,13 +257,12 @@ func _process(delta: float) -> void:
 	var beam_fell := WallPlan.BEAM in site.report.falling and _load_applied
 	window.cracked = (
 		window.place == WindowUnit.Place.IN_WALL
-		and site.is_broken()
-		and (sag > CRACK_AT or beam_fell)
+		and (_lean > 0.12 or (site.is_broken() and (sag > CRACK_AT or beam_fell)))
 	)
 
 
 func _plate_drop(x: float) -> float:
-	return drop_of(WallPlan.TOP_PLATE, x)
+	return drop_of(WallPlan.TOP_PLATE, x) + site.plan.plate_top() * (1.0 - cos(_lean))
 
 
 ## Bend and drop pieces only once the roof has actually landed.

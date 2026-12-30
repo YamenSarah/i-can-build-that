@@ -59,6 +59,22 @@ func _play() -> void:
 	level.pull(&"beam")
 	level.rewind()
 	level.move_on()
+	level.nail_or_test()
+	await _shot("10b_no_nails", 3.5)
+	level.nail_or_test()
+	await _shot("10c_lying_down", 2.0)
+	var clock := 0.0
+	for index: int in level.nails.joints.size():
+		for z: float in [-0.7, 0.7]:
+			for blow in 4:
+				clock += 0.55
+				level.tap_nail(level.nails.centers[index], z, clock)
+		if index == 2:
+			await _shot("10d_nailing", 0.6)
+		level.move_on()
+	level.nail_or_test()
+	await _shot("10e_nailed", 6.0)
+	level.move_on()
 	await _shot("11_side", 2.5)
 	level.pull(&"beam")
 	game.hud.weight_button.button_pressed = true
