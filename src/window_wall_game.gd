@@ -121,7 +121,7 @@ func _show_phase() -> void:
 			_add_wall(_side)
 			wall = _side
 			sounds.play(&"hammer")
-			camera.go_to(Vector3(-1.2, 1.2, -1.05), SIDE_FACING, deg_to_rad(24.0), 4.6)
+			camera.go_to(Vector3(-1.2, 1.5, -1.05), SIDE_FACING, deg_to_rad(24.0), 5.2)
 		WindowWallLevel.Phase.CREW:
 			_neighborhood = NeighborhoodView.new(level.door)
 			_stage.add_child(_neighborhood)
@@ -136,10 +136,10 @@ func _show_phase() -> void:
 		WindowWallLevel.Phase.INSPECT:
 			if not _inspector:
 				_inspector = PersonView.new(Color(0.93, 0.93, 0.90), Color.WHITE, true)
-				_inspector.stand_at(Vector3(1.75, -0.26, 0.9), -2.2)
+				_inspector.stand_at(Vector3(1.6, -0.26, 0.35), -1.9)
 				_stage.add_child(_inspector)
 			wall = _front
-			camera.go_to(Vector3(0.0, 1.3, 0.0), 0.0, deg_to_rad(-14.0), 4.7)
+			camera.go_to(Vector3(0.15, 1.6, 0.0), 0.0, deg_to_rad(-14.0), 5.4)
 		WindowWallLevel.Phase.DONE:
 			sounds.play(&"passed")
 			_inspector.hop(3)

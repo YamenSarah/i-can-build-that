@@ -254,3 +254,42 @@ func test_sounds_follow_what_happens_and_can_be_muted() -> void:
 	assert_str(game.sounds.last_played).is_equal("place")
 	game.hud.sound_toggled.emit(false)
 	assert_bool(game.sounds.muted).is_true()
+
+
+func test_pieces_to_tap_are_in_plain_view(
+	width: int, height: int, test_parameters := [[390, 664], [740, 320], [1280, 720]]
+) -> void:
+	var window := get_window()
+	var old_size := window.size
+	window.size = Vector2i(width, height)
+	LevelSteps.reach_side(game.level)
+	await _settle()
+	_check_in_view([&"beam"])
+	game.level.pull(&"beam")
+	game.level.move_on()
+	await _settle()
+	_check_in_view([&"beam"])
+	game.level.pull(&"beam")
+	game.level.place(WallSite.Tool.HUGE_BEAM, &"beam")
+	game.level.set_roof()
+	game.level.move_on()
+	await _settle()
+	_check_in_view([&"top_plate", &"beam", &"jack_left", &"bottom_plate"])
+	window.size = old_size
+	await await_idle_frame()
+
+
+func _check_in_view(ids: Array[StringName]) -> void:
+	var hud := game.hud
+	var controls: Array[Control] = [hud.message.get_parent(), hud.weight_button, hud.goals]
+	controls.append_array(hud.tool_buttons.values())
+	controls = controls.filter(func(each: Control) -> bool: return each.is_visible_in_tree())
+	for id in ids:
+		var at := _on_screen(game.wall.part_boxes()[id])
+		assert_bool(_screen().has_point(at)).is_true()
+		for control in controls:
+			(
+				assert_bool(control.get_global_rect().has_point(at))
+				. override_failure_message("%s is hidden by %s" % [id, control.get(&"text")])
+				. is_false()
+			)
