@@ -303,3 +303,12 @@ func test_looking_around_does_not_strand_the_camera_between_walls() -> void:
 	await _settle()
 	assert_float(game.camera.focus.x).is_greater(NeighborhoodView.FIRST_AT.x)
 	assert_bool(_screen().has_point(_on_screen(game.wall.part_boxes()[&"beam"]))).is_true()
+
+
+func test_an_interrupted_move_still_ends_facing_the_wall() -> void:
+	LevelSteps.reach_side(game.level)
+	await await_idle_frame()
+	game.camera.yaw = OrbitCamera.YAW_LIMIT + 0.5
+	game.camera.zoom(1.0)
+	await _settle()
+	assert_float(absf(game.camera.yaw)).is_less_equal(OrbitCamera.YAW_LIMIT + 0.001)

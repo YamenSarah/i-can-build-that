@@ -81,11 +81,20 @@ func _stop_swing() -> void:
 		_swing.kill()
 
 
+func _ease_inside_limit() -> void:
+	if absf(yaw) <= YAW_LIMIT:
+		return
+	_swing = _new_glide(_swing)
+	_swing.tween_property(self, "yaw", signf(yaw) * YAW_LIMIT, 0.5)
+	_swing.parallel().tween_method(func(_along: float) -> void: _place(), 0.0, 1.0, 0.5)
+
+
 func orbit(pixels: Vector2) -> void:
 	_stop_swing()
 	# Partway to another wall the view can still be past the limit, so ease back from there.
 	var limit := maxf(YAW_LIMIT, absf(yaw))
 	yaw = clampf(yaw - pixels.x * 0.006, -limit, limit)
+	_ease_inside_limit()
 	pitch = clampf(pitch + pixels.y * 0.006, PITCH_MIN, PITCH_MAX)
 	_place()
 
@@ -93,6 +102,7 @@ func orbit(pixels: Vector2) -> void:
 func zoom(factor: float) -> void:
 	_stop_swing()
 	distance = clampf(distance * factor, NEAREST, FARTHEST)
+	_ease_inside_limit()
 	_place()
 
 
