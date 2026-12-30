@@ -1,22 +1,22 @@
 extends GdUnitTestSuite
 ## The weight rules, with no graphics. These protect what the level teaches.
 
-const BigBeam := WindowWallPlan.BeamSize.TWO_2X6
-const SmallBeam := WindowWallPlan.BeamSize.ONE_2X4
+const BigBeam := WallPlan.BeamSize.TWO_2X6
+const SmallBeam := WallPlan.BeamSize.ONE_2X4
 
 
 ## The finished wall, with a header of the given size and any parts left out.
 func _wall(size := BigBeam, without: Array[StringName] = []) -> Array[WallPart]:
-	var beam := WindowWallPlan.beam_of(size)
-	var parts := WindowWallPlan.starting_parts()
-	for id: StringName in WindowWallPlan.PLAN_STUDS + [&"jack_left", &"jack_right"]:
-		parts.append(WindowWallPlan.vertical(id, beam))
+	var beam := WallPlan.front().beam_of(size)
+	var parts := WallPlan.front().starting_parts()
+	for id: StringName in WallPlan.front().plan_studs + [&"jack_left", &"jack_right"]:
+		parts.append(WallPlan.front().vertical(id, beam))
 	parts.append(beam)
 	return parts.filter(func(part: WallPart) -> bool: return not part.id in without)
 
 
 func _solve(parts: Array[WallPart]) -> LoadReport:
-	return LoadSolver.solve(parts, WindowWallPlan.roof_loads())
+	return LoadSolver.solve(parts, WallPlan.front().roof_loads())
 
 
 func test_header_on_jacks_holds() -> void:
@@ -66,23 +66,22 @@ func test_beam_on_edge_is_stronger_than_the_same_beam_flat() -> void:
 
 
 func test_wall_does_not_need_every_stud(
-	spare: String,
-	test_parameters := [["stud_16"], ["stud_80"], ["king_left"], ["cripple_48"]]
+	spare: String, test_parameters := [["stud_left"], ["stud_right"], ["king_left"], ["cripple_2"]]
 ) -> void:
 	assert_bool(_solve(_wall(BigBeam, [StringName(spare)])).holds()).is_true()
 
 
 func test_post_in_the_window_holds_the_roof_through_the_sill() -> void:
 	var parts := _wall(BigBeam, [&"beam", &"jack_left", &"jack_right"])
-	parts.append(WindowWallPlan.vertical(&"post_48"))
+	parts.append(WallPlan.front().vertical(&"post_2"))
 	var report := _solve(parts)
 	assert_bool(report.holds()).is_true()
-	assert_float(report.carried_by(&"cripple_48")).is_greater(200.0)
+	assert_float(report.carried_by(&"cripple_2")).is_greater(200.0)
 
 
 func test_post_breaks_the_sill_when_nothing_is_under_it() -> void:
-	var parts := _wall(BigBeam, [&"beam", &"jack_left", &"jack_right", &"cripple_48"])
-	parts.append(WindowWallPlan.vertical(&"post_48"))
+	var parts := _wall(BigBeam, [&"beam", &"jack_left", &"jack_right", &"cripple_2"])
+	parts.append(WallPlan.front().vertical(&"post_2"))
 	var report := _solve(parts)
 	assert_bool(report.has_cause(LoadReport.Cause.SILL_OVERLOADED)).is_true()
 	# The plate follows the sill down through the post.
@@ -90,8 +89,8 @@ func test_post_breaks_the_sill_when_nothing_is_under_it() -> void:
 
 
 func test_plate_with_almost_nothing_under_it_collapses() -> void:
-	var parts := WindowWallPlan.starting_parts().filter(
-		func(part: WallPart) -> bool: return part.id != &"stud_96"
+	var parts := WallPlan.front().starting_parts().filter(
+		func(part: WallPart) -> bool: return part.id != &"end_right"
 	)
 	assert_bool(_solve(parts).has_cause(LoadReport.Cause.COLLAPSE)).is_true()
 
@@ -104,9 +103,11 @@ func test_no_weight_is_lost() -> void:
 		var report := _solve(_wall(BigBeam, [part.id]))
 		var total := report.ground_pounds + report.stranded_pounds()
 		if part.id != &"bottom_plate":
-			assert_float(total).override_failure_message(
-				"Weight went missing without %s" % part.id
-			).is_equal_approx(1200.0, 0.01)
+			(
+				assert_float(total)
+				. override_failure_message("Weight went missing without %s" % part.id)
+				. is_equal_approx(1200.0, 0.01)
+			)
 
 
 func test_part_order_does_not_change_the_result() -> void:

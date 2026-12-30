@@ -8,6 +8,7 @@ const SEE_THROUGH := preload("res://shaders/lumber_see_through.gdshader")
 const GRAVITY := 9.0
 
 var part: WallPart
+var plan: WallPlan
 var falls_to := 0.0
 var fall_tilt := 0.0
 var is_falling := false
@@ -23,33 +24,33 @@ var _home: Vector3
 var _material := ShaderMaterial.new()
 
 
-## Wall inches to meters. The wall is centered on X = 0.
-static func to_world(point: Vector2, depth_inches := 0.0) -> Vector3:
-	return Vector3((point.x - WindowWallPlan.WIDTH / 2.0) * INCH, point.y * INCH, depth_inches * INCH)
+## Wall inches to meters. Each wall is centered on its own X = 0.
+static func to_local_point(wall: WallPlan, point: Vector2, depth_inches := 0.0) -> Vector3:
+	return Vector3(point.x - wall.width / 2.0, point.y, depth_inches) * INCH
 
 
-static func box_of(wall_part: WallPart) -> AABB:
+static func box_of(wall: WallPlan, wall_part: WallPart) -> AABB:
 	var size := Vector3(wall_part.rect.size.x, wall_part.rect.size.y, wall_part.depth) * INCH
-	return AABB(to_world(wall_part.middle()) - size / 2.0, size)
+	return AABB(to_local_point(wall, wall_part.middle()) - size / 2.0, size)
 
 
-static func create(wall_part: WallPart, animate: bool) -> LumberMesh:
+static func create(wall: WallPlan, wall_part: WallPart, animate: bool) -> LumberMesh:
 	var node := LumberMesh.new()
 	node.part = wall_part
+	node.plan = wall
 	node.name = String(wall_part.id)
 	var box := BoxMesh.new()
 	# A hair smaller than real, so seams between pieces stay visible.
-	box.size = box_of(wall_part).size - Vector3.ONE * 0.0015
+	box.size = box_of(wall, wall_part).size - Vector3.ONE * 0.0015
 	box.subdivide_width = 40 if wall_part.is_horizontal() else 0
 	node.mesh = box
-	node._home = to_world(wall_part.middle())
+	node._home = to_local_point(wall, wall_part.middle())
 	node.position = node._home
 	node._material.shader = OPAQUE
 	node._material.set_shader_parameter(&"seed", float(hash(wall_part.id) % 100) / 17.0)
 	node._material.set_shader_parameter(&"grain_axis_x", 1.0 if wall_part.is_horizontal() else 0.0)
-	node._material.set_shader_parameter(
-		&"wall_half", WindowWallPlan.WIDTH / 2.0 * INCH
-	)
+	node._material.set_shader_parameter(&"wall_half", wall.width / 2.0 * INCH)
+	node._material.set_shader_parameter(&"center_x", node._home.x)
 	node.material_override = node._material
 	node.curve.resize(LoadReport.SAMPLES)
 	node._target.resize(LoadReport.SAMPLES)
@@ -68,12 +69,18 @@ func set_see_through(on: bool) -> void:
 	cast_shadow = SHADOW_CASTING_SETTING_OFF if on else SHADOW_CASTING_SETTING_ON
 
 
+## Paint the piece to point it out.
+func set_mark(color: Color, amount: float) -> void:
+	_material.set_shader_parameter(&"mark", color)
+	_material.set_shader_parameter(&"mark_amount", amount)
+
+
 func set_glow(amount: float) -> void:
 	_material.set_shader_parameter(&"glow_amount", amount)
 
 
 func drop_at(x_inches: float) -> float:
-	return LoadSolver.sample(curve, x_inches, WindowWallPlan.WIDTH)
+	return LoadSolver.sample(curve, x_inches, plan.width)
 
 
 ## Slide out of the wall toward the player, then disappear.
@@ -98,10 +105,16 @@ func _process(delta: float) -> void:
 func _step_bend(delta: float) -> void:
 	if not part.is_horizontal():
 		return
+	var moving := false
 	for index in curve.size():
+		if absf(_target[index] - curve[index]) + absf(_speed[index]) < 0.001:
+			continue
+		moving = true
 		var pull := (_target[index] - curve[index]) * 160.0 - _speed[index] * 13.0
 		_speed[index] += pull * delta
 		curve[index] += _speed[index] * delta
+	if not moving:
+		return
 	_material.set_shader_parameter(&"bend", curve)
 	_material.set_shader_parameter(&"bend_scale", INCH)
 

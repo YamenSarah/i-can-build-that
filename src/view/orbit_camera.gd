@@ -9,15 +9,23 @@ const YAW_LIMIT := deg_to_rad(80.0)
 const PITCH_MIN := deg_to_rad(-4.0)
 const PITCH_MAX := deg_to_rad(65.0)
 const NEAREST := 1.6
-const FARTHEST := 8.0
+const FARTHEST := 11.0
+## Seconds to move from one wall to the next.
+const GLIDE := 1.4
 
 var focus := Vector3(0.0, 1.38, -0.1)
+## The direction the wall in question faces. Looking around is limited to either side of it.
+var facing := 0.0
 var yaw := deg_to_rad(-22.0)
 var pitch := deg_to_rad(9.0)
 var distance := 5.0
 
 var _pressed_at := Vector2.INF
 var _dragging := false
+## Carries the camera to the next wall, and always finishes.
+var _travel: Tween
+## Swings to the best view of it, until the player takes over.
+var _swing: Tween
 var _touches: Dictionary[int, Vector2] = {}
 
 
@@ -49,14 +57,52 @@ func _unhandled_input(event: InputEvent) -> void:
 			orbit(event.relative)
 
 
+## Move smoothly to look at another wall.
+func go_to(spot: Vector3, wall_facing: float, new_yaw: float, new_distance: float) -> void:
+	yaw += facing - wall_facing
+	facing = wall_facing
+	_travel = _new_glide(_travel)
+	_travel.tween_property(self, "focus", spot, GLIDE)
+	_travel.parallel().tween_method(func(_along: float) -> void: _place(), 0.0, 1.0, GLIDE)
+	_swing = _new_glide(_swing)
+	_swing.tween_property(self, "yaw", new_yaw, GLIDE)
+	_swing.parallel().tween_property(self, "pitch", deg_to_rad(9.0), GLIDE)
+	_swing.parallel().tween_property(self, "distance", new_distance, GLIDE)
+
+
+func _new_glide(old: Tween) -> Tween:
+	if old:
+		old.kill()
+	return create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
+
+func _stop_swing() -> void:
+	if _swing:
+		_swing.kill()
+
+
+func _ease_inside_limit() -> void:
+	if absf(yaw) <= YAW_LIMIT:
+		return
+	_swing = _new_glide(_swing)
+	_swing.tween_property(self, "yaw", signf(yaw) * YAW_LIMIT, 0.5)
+	_swing.parallel().tween_method(func(_along: float) -> void: _place(), 0.0, 1.0, 0.5)
+
+
 func orbit(pixels: Vector2) -> void:
-	yaw = clampf(yaw - pixels.x * 0.006, -YAW_LIMIT, YAW_LIMIT)
+	_stop_swing()
+	# Partway to another wall the view can still be past the limit, so ease back from there.
+	var limit := maxf(YAW_LIMIT, absf(yaw))
+	yaw = clampf(yaw - pixels.x * 0.006, -limit, limit)
+	_ease_inside_limit()
 	pitch = clampf(pitch + pixels.y * 0.006, PITCH_MIN, PITCH_MAX)
 	_place()
 
 
 func zoom(factor: float) -> void:
+	_stop_swing()
 	distance = clampf(distance * factor, NEAREST, FARTHEST)
+	_ease_inside_limit()
 	_place()
 
 
@@ -100,6 +146,6 @@ func _mouse_button(event: InputEventMouseButton) -> void:
 
 
 func _place() -> void:
-	var direction := Vector3.BACK.rotated(Vector3.RIGHT, -pitch).rotated(Vector3.UP, yaw)
+	var direction := Vector3.BACK.rotated(Vector3.RIGHT, -pitch).rotated(Vector3.UP, facing + yaw)
 	position = focus + direction * distance
 	look_at_from_position(position, focus)

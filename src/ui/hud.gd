@@ -2,11 +2,13 @@ class_name Hud
 extends CanvasLayer
 ## Buttons and words. Buttons are finger sized, and nothing here blocks taps on the wall.
 
-signal tool_chosen(tool: WindowWallLevel.Tool)
+signal tool_chosen(tool: WallSite.Tool)
 signal roof_pressed
 signal rewind_pressed
 signal weight_toggled(on: bool)
 signal restart_pressed
+signal next_pressed
+signal sound_toggled(on: bool)
 
 const INK := Color(0.10, 0.13, 0.18)
 const PAPER := Color(0.98, 0.96, 0.91)
@@ -22,12 +24,13 @@ const NARROW := 930.0
 const SIDE_ROOM := 258.0
 const GAP := 10
 
-var tool_buttons: Dictionary[WindowWallLevel.Tool, Button] = {}
+var tool_buttons: Dictionary[WallSite.Tool, Button] = {}
 var roof_button: Button
 var rewind_button: Button
 var weight_button: Button
 var notebook_button: Button
 var restart_button: Button
+var next_button: Button
 var message := Label.new()
 var goals := Label.new()
 var notebook := PanelContainer.new()
@@ -103,7 +106,7 @@ func _stack() -> void:
 	var top := int(_message_panel.size.y) + GAP if narrow else 0
 	for box in _under_message:
 		box.add_theme_constant_override("margin_top", top)
-	var bottom := int(_tray.size.y) + GAP if narrow else 0
+	var bottom := int(_tray.size.y) + GAP if narrow and _tray.visible else 0
 	_over_tray.add_theme_constant_override("margin_bottom", bottom)
 
 
@@ -215,7 +218,7 @@ func _build_bottom() -> void:
 	tray.add_theme_constant_override("h_separation", GAP)
 	tray.add_theme_constant_override("v_separation", GAP)
 	var group := ButtonGroup.new()
-	for tool: WindowWallLevel.Tool in WindowWallLevel.Tool.values():
+	for tool: WallSite.Tool in WallSite.Tool.values():
 		var button := _button(WindowWallText.TOOL_NAMES[tool], PAPER, true)
 		button.button_group = group
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -233,7 +236,9 @@ func _build_bottom() -> void:
 	rewind_button.pressed.connect(rewind_pressed.emit)
 	roof_button = _button("Set the roof", ORANGE)
 	roof_button.pressed.connect(roof_pressed.emit)
-	for button: Button in [restart_button, rewind_button, roof_button]:
+	next_button = _button("Next", ORANGE)
+	next_button.pressed.connect(next_pressed.emit)
+	for button: Button in [restart_button, rewind_button, roof_button, next_button]:
 		actions.add_child(button)
 	_place_in(_over_tray, actions, Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END)
 
@@ -252,23 +257,34 @@ func _build_notebook() -> void:
 	# On a phone the notebook covers the button that opened it.
 	var close := _button("Close", BLUE)
 	close.pressed.connect(func() -> void: notebook_button.button_pressed = false)
-	column.add_child(close)
+	var sound := _button("Sound on", PAPER, true)
+	sound.button_pressed = true
+	sound.toggled.connect(
+		func(on: bool) -> void:
+			sound.text = "Sound on" if on else "Sound off"
+			sound_toggled.emit(on)
+	)
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", GAP)
+	for button: Button in [sound, close]:
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(button)
+	column.add_child(row)
 	_place(notebook, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_CENTER)
 
 
-func _write_notebook(named: bool) -> void:
-	var column := _notes
-	for child in column.get_children():
-		column.remove_child(child)
+func _write_notebook(phase: WindowWallLevel.Phase) -> void:
+	for child in _notes.get_children():
+		_notes.remove_child(child)
 		child.queue_free()
-	_note(column, "Site notebook", 24, INK)
-	if named:
-		for entry: Array in WindowWallText.NOTEBOOK:
-			_note(column, entry[0], 19, BLUE)
-			_note(column, entry[1], 17, INK)
-	else:
-		_note(column, "Parts get written down here once you've made them work.", 18, INK)
-	_note(column, WindowWallText.DISCLAIMER, 14, Color(INK, 0.7))
+	_note(_notes, "Site notebook", 24, INK)
+	if phase < WindowWallLevel.Phase.EXPLORE:
+		_note(_notes, "Parts get written down here once you've made them work.", 18, INK)
+	for entry: Array in WindowWallText.NOTEBOOK:
+		if phase >= entry[0]:
+			_note(_notes, entry[1], 19, BLUE)
+			_note(_notes, entry[2], 17, INK)
+	_note(_notes, WindowWallText.DISCLAIMER, 14, Color(INK, 0.7))
 
 
 func _note(column: Node, text: String, size: int, color: Color) -> void:
@@ -281,25 +297,26 @@ func _note(column: Node, text: String, size: int, color: Color) -> void:
 	column.add_child(label)
 
 
-func refresh(level: WindowWallLevel, tool: WindowWallLevel.Tool) -> void:
-	var named := level.phase >= WindowWallLevel.Phase.EXPLORE
+func refresh(level: WindowWallLevel, tool: WallSite.Tool) -> void:
 	message.text = WindowWallText.message(level)
-	for each: WindowWallLevel.Tool in tool_buttons:
+	var tools := level.tools()
+	_tray.visible = not tools.is_empty()
+	for each: WallSite.Tool in tool_buttons:
 		var button := tool_buttons[each]
-		button.visible = each in level.tools()
+		button.visible = each in tools
 		button.set_pressed_no_signal(each == tool)
-		var useful := each == WindowWallLevel.Tool.PULL or not level.spots_for(each).is_empty()
-		button.disabled = level.is_broken() or not useful
-	roof_button.visible = not level.roof_on
+		var useful := each == WallSite.Tool.PULL or not level.spots_for(each).is_empty()
+		button.disabled = level.site().is_broken() or not useful
+	roof_button.visible = not level.site().roof_on
+	roof_button.text = WindowWallText.roof_button(level)
+	next_button.visible = level.can_move_on()
+	next_button.text = WindowWallText.next_button(level)
+	rewind_button.visible = not tools.is_empty()
 	rewind_button.disabled = not level.can_rewind()
-	restart_button.visible = level.phase == WindowWallLevel.Phase.DONE and level.roof_on
-	_goals_panel.visible = named
-	goals.text = (
-		"Pull pieces out\n%s The header\n%s One the wall can spare"
-		% [_tick(level.goal_pulled_header), _tick(level.goal_pulled_spare)]
-	)
-	_write_notebook(named)
-
-
-func _tick(done: bool) -> String:
-	return "[x]" if done else "[  ]"
+	restart_button.visible = level.phase == WindowWallLevel.Phase.DONE
+	# Seeing the answer would spoil the inspector's question.
+	weight_button.disabled = level.is_tracing() and not level.trace.is_finished()
+	goals.text = WindowWallText.goals(level)
+	_goals_panel.visible = goals.text != ""
+	_write_notebook(level.phase)
+	_stack()

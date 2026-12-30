@@ -61,6 +61,10 @@ var carried: Dictionary[StringName, float] = {}
 var falling: Array[StringName] = []
 ## Part id to how far it bends down at each sample, in inches.
 var deflection: Dictionary[StringName, PackedFloat32Array] = {}
+## Parts that weight lands on from outside the wall, such as from a rafter.
+var landed_on: Array[StringName] = []
+## Part id to the parts directly below that it passes weight to.
+var handoffs: Dictionary[StringName, Array] = {}
 var ground_pounds := 0.0
 
 

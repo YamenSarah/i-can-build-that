@@ -25,12 +25,13 @@ The first playable piece is the **window wall** of a small backyard office. You 
 |---|---|
 | `src/model` | How weight travels through wood. No graphics. |
 | `src/level` | The plan, the level's rules, and every word it says. No graphics. |
-| `src/view`, `src/ui`, `shaders` | The 3D wall, camera, weight view and buttons |
+| `src/view`, `src/ui`, `shaders` | The 3D walls, people, camera, weight view, buttons and sound |
+| `sounds` | Made from scratch by `tools/make_sounds.py`; edit that, not the files |
 | `tests` | Rules, scenes and a full playthrough |
 | `scripts`, `tools` | Checks, tests and screenshots |
 | `shared`, `changelog.d` | The features list, and one note per change |
 
-All sizes are real, in inches. The strength and roof numbers are simplified for teaching and are not engineering values. A working builder should review `src/level/window_wall_plan.gd` and `window_wall_text.gd`.
+All sizes are real, in inches. The strength and roof numbers are simplified for teaching and are not engineering values. A working builder should review `src/level/wall_plan.gd` and `window_wall_text.gd`.
 
 ## Tests
 

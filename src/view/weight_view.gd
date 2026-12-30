@@ -34,13 +34,15 @@ func show_report(report: LoadReport) -> void:
 			x += item.at.x / _stuck_items.size()
 		_label(
 			"%d lb with\nnowhere to go" % roundi(report.stranded_pounds()),
-			Vector2(x, WindowWallPlan.OPENING.get_center().y), Color(1.0, 0.62, 0.55), 48
+			Vector2(x, _wall.site.plan.opening.get_center().y),
+			Color(1.0, 0.62, 0.55),
+			48
 		)
 	_label_posts(report)
 
 
 func _label_posts(report: LoadReport) -> void:
-	for part: WallPart in _wall.level.parts.values():
+	for part: WallPart in _wall.site.parts.values():
 		var pounds := report.carried_by(part.id)
 		if part.is_horizontal() or pounds < 25.0 or part.id in report.falling:
 			continue
@@ -54,7 +56,7 @@ func _label_posts(report: LoadReport) -> void:
 func _label(text: String, at: Vector2, color: Color, size: int) -> void:
 	var label := Label3D.new()
 	label.text = text
-	label.position = LumberMesh.to_world(at, 5.0)
+	label.position = LumberMesh.to_local_point(_wall.site.plan, at, 5.0)
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = true
 	label.render_priority = 10
@@ -111,7 +113,9 @@ func _process(delta: float) -> void:
 
 ## Follow the wood as it bends.
 func _on_part(part_id: StringName, point: Vector2) -> Vector3:
-	return LumberMesh.to_world(point - Vector2(0, _wall.drop_of(part_id, point.x)))
+	return LumberMesh.to_local_point(
+		_wall.site.plan, point - Vector2(0, _wall.drop_of(part_id, point.x))
+	)
 
 
 func _place_line(line: MeshInstance3D, flow: LoadReport.Flow) -> void:
@@ -122,7 +126,7 @@ func _place_line(line: MeshInstance3D, flow: LoadReport.Flow) -> void:
 		line.visible = false
 		return
 	line.visible = true
-	var thick := 0.012 + 0.0013 * sqrt(flow.pounds)
+	var thick := 0.004 + 0.0018 * sqrt(flow.pounds)
 	# The flow shader pulses along Y, so Y points down the path.
 	var down := path.normalized()
 	var side := Vector3.BACK.cross(down).normalized()
