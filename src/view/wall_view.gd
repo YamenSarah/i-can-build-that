@@ -34,6 +34,7 @@ var _laid := false
 ## 0 is standing and 1 is flat on the ground.
 var _tip := 0.0
 var _lean := 0.0
+var _tipping: Tween
 var _gust: Tween
 var _load_applied := false
 var _see_through := false
@@ -104,11 +105,14 @@ func lay_down(laid: bool) -> void:
 	_laid = laid
 	for node: LumberMesh in _lumber.values():
 		node.knocked = Vector2.ZERO
-	var tween := create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	if _tipping:
+		_tipping.kill()
+	_tipping = create_tween().set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 	# Lift the roof clear first, and bring it back last.
 	if laid:
-		tween.tween_interval(0.35)
-	tween.tween_property(self, "_tip", 1.0 if laid else 0.0, 0.9)
+		_tipping.tween_interval(0.35)
+	_tipping.tween_property(self, "_tip", 1.0 if laid else 0.0, 0.9)
+	_tipping.tween_callback(sync)
 	sync()
 
 
@@ -145,7 +149,7 @@ func is_laid_down() -> bool:
 
 
 func _is_loaded() -> bool:
-	return site.roof_on and not _laid
+	return site.roof_on and not _laid and _tip <= 0.0
 
 
 func _place_frame() -> void:

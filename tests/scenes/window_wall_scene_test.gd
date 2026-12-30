@@ -332,3 +332,16 @@ func test_the_nail_spot_is_in_plain_view_and_the_gun_stays_chosen(
 	assert_int(game.tool).is_equal(WallSite.Tool.NAIL_GUN)
 	window.size = old_size
 	await await_idle_frame()
+
+
+func test_changing_your_mind_quickly_still_stands_the_wall_up_before_the_roof_lands() -> void:
+	game.hud.skip_pressed.emit()
+	game.level.nail_or_test()
+	game.level.nail_or_test()
+	await get_tree().create_timer(0.7).timeout
+	var tip_when_landed := [INF]
+	game.wall.roof_landed.connect(func() -> void: tip_when_landed[0] = game.wall.frame.rotation.x)
+	game.level.nail_or_test()
+	await _settle(4.0)
+	assert_float(game.wall.frame.rotation.x).is_equal_approx(0.0, 0.01)
+	assert_float(tip_when_landed[0]).is_equal_approx(0.0, 0.01)
