@@ -52,3 +52,17 @@ func test_the_camera_arrives_even_when_frames_are_slow() -> void:
 	var arrived := camera.global_transform
 	camera._place()
 	assert_vector(arrived.origin).is_equal_approx(camera.global_position, Vector3.ONE * 0.001)
+
+
+func test_rewinding_a_nail_looks_back_at_its_stud() -> void:
+	game.hud.skip_pressed.emit()
+	var level := game.level
+	level.nail_or_test()
+	level.nail_or_test()
+	LevelSteps.nail_studs(level, 1)
+	await _settle()
+	var second := game.camera.focus.x
+	level.rewind()
+	await _settle()
+	assert_int(level.nails.current).is_equal(0)
+	assert_float(game.camera.focus.x).is_less(second - 0.1)

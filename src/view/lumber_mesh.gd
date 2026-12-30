@@ -12,6 +12,8 @@ var plan: WallPlan
 var falls_to := 0.0
 var fall_tilt := 0.0
 var is_falling := false
+## How far this stud has come loose at the top, in radians: sideways, and out of the wall.
+var knocked := Vector2.ZERO
 ## Current shape, in inches. It springs toward the target so failures have some life.
 var curve := PackedFloat32Array()
 
@@ -20,6 +22,7 @@ var _speed := PackedFloat32Array()
 var _drop := 0.0
 var _drop_speed := 0.0
 var _enter := 1.0
+var _knock := Vector2.ZERO
 var _home: Vector3
 var _material := ShaderMaterial.new()
 
@@ -100,6 +103,12 @@ func _process(delta: float) -> void:
 	position = _home + Vector3(0, -_drop, ease(1.0 - _enter, 2.0) * 0.5)
 	var progress := clampf(_drop / falls_to, 0.0, 1.0) if falls_to > 0.0 else 0.0
 	rotation = Vector3(0.0, 0.0, fall_tilt * progress)
+	_knock = _knock.move_toward(knocked, delta * 3.0)
+	if _knock != Vector2.ZERO:
+		# It turns about its foot, not its middle.
+		var foot := Vector3(0, part.rect.size.y / 2.0 * INCH, 0)
+		rotation = Vector3(_knock.y, 0.0, -_knock.x)
+		position += Basis.from_euler(rotation) * foot - foot
 
 
 func _step_bend(delta: float) -> void:

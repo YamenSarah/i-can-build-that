@@ -155,7 +155,18 @@ func test_nothing_overlaps_on_small_screens(
 	game.level.pull(&"cripple_2")
 	game.level.pull(&"beam")
 	game.level.rewind()
-	await _check_layout("ready for the side wall")
+	await _check_layout("ready to nail")
+	game.level.move_on()
+	await _check_layout("before the gust")
+	game.level.nail_or_test()
+	game.level.nail_or_test()
+	await _check_layout("nailing by hand")
+	LevelSteps.nail_studs(game.level, 2)
+	await _check_layout("nailing with the gun")
+	game.level.nails.current = 0
+	LevelSteps.nail_studs(game.level, 6)
+	await _check_layout("last stud")
+	game.level.nail_or_test()
 	game.level.move_on()
 	await _check_layout("side wall")
 	game.level.pull(&"beam")
@@ -236,7 +247,7 @@ func test_every_neighbor_gets_the_same_change() -> void:
 	var walls := (game.wall.get_parent().get_parent() as NeighborhoodView).walls
 	assert_int(walls.size()).is_equal(3)
 	for wall in walls:
-		assert_bool(wall.has_node("beam")).is_false()
+		assert_bool(wall.frame.has_node("beam")).is_false()
 
 
 func test_weight_view_hides_while_the_inspector_waits() -> void:
@@ -293,3 +304,44 @@ func _check_in_view(ids: Array[StringName]) -> void:
 				. override_failure_message("%s is hidden by %s" % [id, control.get(&"text")])
 				. is_false()
 			)
+
+
+func test_the_nail_spot_is_in_plain_view_and_the_gun_stays_chosen(
+	width: int, height: int, test_parameters := [[390, 664], [740, 320], [1280, 720]]
+) -> void:
+	var window := get_window()
+	var old_size := window.size
+	window.size = Vector2i(width, height)
+	game.hud.skip_pressed.emit()
+	var level := game.level
+	level.nail_or_test()
+	level.nail_or_test()
+	LevelSteps.nail_studs(level, 2)
+	await _settle()
+	var nailing := game.wall.frame.get_node("Nailing") as NailingView
+	for z: float in [-0.7, 0.7]:
+		var spot := nailing.on_plate(level.nails.centers[2], z)
+		var at := game.camera.unproject_position(game.wall.frame.global_transform * spot)
+		assert_bool(_screen().has_point(at)).is_true()
+		for control: Control in [
+			game.hud.message.get_parent(), game.hud.goals, game.hud.weight_button
+		]:
+			assert_bool(control.get_global_rect().has_point(at)).is_false()
+		game.tap_nail(at)
+	assert_int(level.nails.good_nails(2)).is_equal(2)
+	assert_int(game.tool).is_equal(WallSite.Tool.NAIL_GUN)
+	window.size = old_size
+	await await_idle_frame()
+
+
+func test_changing_your_mind_quickly_still_stands_the_wall_up_before_the_roof_lands() -> void:
+	game.hud.skip_pressed.emit()
+	game.level.nail_or_test()
+	game.level.nail_or_test()
+	await get_tree().create_timer(0.7).timeout
+	var tip_when_landed := [INF]
+	game.wall.roof_landed.connect(func() -> void: tip_when_landed[0] = game.wall.frame.rotation.x)
+	game.level.nail_or_test()
+	await _settle(4.0)
+	assert_float(game.wall.frame.rotation.x).is_equal_approx(0.0, 0.01)
+	assert_float(tip_when_landed[0]).is_equal_approx(0.0, 0.01)

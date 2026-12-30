@@ -26,6 +26,10 @@ func _tap(boxes: Dictionary[StringName, AABB], id: StringName) -> void:
 	var at := game.camera.unproject_position(
 		game.wall.global_transform * (boxes[id].get_center() + face)
 	)
+	_click(at)
+
+
+func _click(at: Vector2) -> void:
 	for down: bool in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.button_index = MOUSE_BUTTON_LEFT
@@ -53,6 +57,26 @@ func _pull(id: StringName) -> void:
 		. override_failure_message("Tapping %s did not pull it" % id)
 		. is_false()
 	)
+
+
+## Tap the plate over a stud until the nail is in.
+func _nail(index: int, z: float) -> void:
+	var job := game.level.nails
+	var before := job.good_nails(index)
+	var spot := (game.wall.frame.get_node("Nailing") as NailingView).on_plate(job.centers[index], z)
+	var at := game.camera.unproject_position(game.wall.frame.global_transform * spot)
+	for blow in 10:
+		_click(at)
+		if job.good_nails(index) > before:
+			return
+		await get_tree().create_timer(NailJob.BEAT).timeout
+	fail("Could not nail stud %d" % index)
+
+
+func _use_wind() -> void:
+	assert_bool(game.hud.roof_button.visible).is_true()
+	game.hud.roof_button.pressed.emit()
+	await get_tree().create_timer(6.0).timeout
 
 
 func _trace(path: Array[StringName]) -> void:
@@ -141,6 +165,21 @@ func test_a_player_can_finish_the_level() -> void:
 	if pictures.size() == 2:
 		# Proves the picture check can tell a broken wall from a good one.
 		assert_float(_difference(pictures.sagging, pictures.holding)).is_greater(TOLERANCE * 2.0)
+
+	# With no nails the wind wins. Lay the wall down, hammer two studs, then use the gun.
+	await _go_on(WindowWallLevel.Phase.NAIL)
+	await _use_wind()
+	assert_int(game.level.nails.loose().size()).is_equal(5)
+	game.hud.roof_button.pressed.emit()
+	await get_tree().create_timer(2.0).timeout
+	for index in game.level.nails.joints.size():
+		for z: float in [-0.7, 0.7]:
+			await _nail(index, z)
+		if index < NailJob.BY_HAND:
+			game.hud.next_button.pressed.emit()
+		await get_tree().create_timer(0.6).timeout
+	assert_dict(game.level.nails.loose()).is_empty()
+	await _use_wind()
 
 	# The side window never needed its header.
 	await _go_on(WindowWallLevel.Phase.SIDE)

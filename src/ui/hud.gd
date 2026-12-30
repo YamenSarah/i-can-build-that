@@ -9,6 +9,7 @@ signal weight_toggled(on: bool)
 signal restart_pressed
 signal next_pressed
 signal sound_toggled(on: bool)
+signal skip_pressed
 
 const INK := Color(0.10, 0.13, 0.18)
 const PAPER := Color(0.98, 0.96, 0.91)
@@ -31,6 +32,7 @@ var weight_button: Button
 var notebook_button: Button
 var restart_button: Button
 var next_button: Button
+var skip_button: Button
 var message := Label.new()
 var goals := Label.new()
 var notebook := PanelContainer.new()
@@ -92,7 +94,7 @@ func _fit_screen() -> void:
 
 ## Let long notes scroll, so Close always stays on screen.
 func _fit_notebook() -> void:
-	var room := get_viewport().get_visible_rect().size.y - 150.0
+	var room := get_viewport().get_visible_rect().size.y - 228.0
 	_notes_scroll.custom_minimum_size.y = minf(_notes.get_combined_minimum_size().y, room)
 
 
@@ -270,6 +272,13 @@ func _build_notebook() -> void:
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(button)
 	column.add_child(row)
+	skip_button = _button("Skip to nailing", ORANGE)
+	skip_button.pressed.connect(
+		func() -> void:
+			notebook_button.button_pressed = false
+			skip_pressed.emit()
+	)
+	column.add_child(skip_button)
 	_place(notebook, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_CENTER)
 
 
@@ -305,9 +314,13 @@ func refresh(level: WindowWallLevel, tool: WallSite.Tool) -> void:
 		var button := tool_buttons[each]
 		button.visible = each in tools
 		button.set_pressed_no_signal(each == tool)
-		var useful := each == WallSite.Tool.PULL or not level.spots_for(each).is_empty()
+		var needs_spot := not (
+			each in [WallSite.Tool.PULL, WallSite.Tool.HAMMER, WallSite.Tool.NAIL_GUN]
+		)
+		var useful := not needs_spot or not level.spots_for(each).is_empty()
 		button.disabled = level.site().is_broken() or not useful
-	roof_button.visible = not level.site().roof_on
+	roof_button.visible = level.can_use_roof_button()
+	skip_button.visible = level.phase < WindowWallLevel.Phase.NAIL
 	roof_button.text = WindowWallText.roof_button(level)
 	next_button.visible = level.can_move_on()
 	next_button.text = WindowWallText.next_button(level)
@@ -315,8 +328,20 @@ func refresh(level: WindowWallLevel, tool: WallSite.Tool) -> void:
 	rewind_button.disabled = not level.can_rewind()
 	restart_button.visible = level.phase == WindowWallLevel.Phase.DONE
 	# Seeing the answer would spoil the inspector's question.
-	weight_button.disabled = level.is_tracing() and not level.trace.is_finished()
+	weight_button.disabled = (
+		(level.is_tracing() and not level.trace.is_finished()) or level.is_nailing()
+	)
 	goals.text = WindowWallText.goals(level)
 	_goals_panel.visible = goals.text != ""
 	_write_notebook(level.phase)
+	_stack()
+
+
+## While something plays out on site, say so and put the buttons away.
+func wait_with(text: String) -> void:
+	message.text = text
+	_tray.visible = false
+	_goals_panel.visible = false
+	for button: Button in [roof_button, next_button, rewind_button]:
+		button.visible = false
 	_stack()

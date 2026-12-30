@@ -13,6 +13,8 @@ enum Phase {
 	FIX,
 	## Pull the front wall apart.
 	EXPLORE,
+	## Nail the front wall together and test it in the wind.
+	NAIL,
 	## Find out that the side window needs no header.
 	SIDE,
 	## The crew copies the front wall onto the neighbors' offices.
@@ -21,7 +23,23 @@ enum Phase {
 	INSPECT,
 	DONE,
 }
-enum Happening { PLACED, PULLED, ROOF_SET, REWOUND, GOAL, MOVED_ON, TRACED, TRACED_WRONG }
+enum Happening {
+	PLACED,
+	PULLED,
+	ROOF_SET,
+	REWOUND,
+	GOAL,
+	MOVED_ON,
+	TRACED,
+	TRACED_WRONG,
+	NAIL_TAPPED,
+	NEXT_STUD,
+	LAID_DOWN,
+	GUST,
+}
+## Where the front wall is in the nailing part: standing with no nails, lying on the ground
+## to be nailed, or standing again after a gust.
+enum NailStep { LOOSE, LYING, TESTED }
 
 const Q_COUNT := 2
 
@@ -32,6 +50,9 @@ var door: WallSite
 var goal_pulled_header := false
 var goal_pulled_spare := false
 var goal_pulled_side_header := false
+var nails: NailJob
+var nail_step := NailStep.LOOSE
+var last_hit := NailJob.Hit.STARTED
 var trace: WeightTrace
 var last_answer := WeightTrace.Answer.RIGHT
 var last_tapped: StringName
@@ -53,10 +74,21 @@ func tools() -> Array[WallSite.Tool]:
 		return found
 	if is_tracing() or phase == Phase.DONE:
 		return []
+	if phase == Phase.NAIL:
+		found = []
+		if is_nailing():
+			found.append(WallSite.Tool.HAMMER)
+			if nails.has_gun:
+				found.append(WallSite.Tool.NAIL_GUN)
+		return found
 	for tool in WallSite.BEAM_SIZES:
 		if WallSite.BEAM_SIZES[tool] in site().plan.beams:
 			found.append(tool)
 	return found
+
+
+func is_nailing() -> bool:
+	return phase == Phase.NAIL and nail_step == NailStep.LYING
 
 
 func is_tracing() -> bool:
@@ -88,6 +120,56 @@ func pull(id: StringName) -> bool:
 	return true
 
 
+## Tap the top plate while the wall lies on the ground. X runs along the wall and Z across
+## the plate, in inches from the wall's left end and the plate's middle.
+func tap_nail(x: float, z: float, seconds: float, with_gun := false) -> NailJob.Hit:
+	if not is_nailing():
+		return NailJob.Hit.NOWHERE
+	last_hit = nails.tap(x, z, seconds, with_gun)
+	_after(Happening.NAIL_TAPPED)
+	return last_hit
+
+
+## Lay the wall down to nail it, or stand it up in the wind.
+func nail_or_test() -> void:
+	if phase != Phase.NAIL:
+		return
+	if nail_step == NailStep.TESTED:
+		nail_step = NailStep.LYING
+		last_hit = NailJob.Hit.STARTED
+		nails.go_to_first_loose()
+		_after(Happening.LAID_DOWN)
+		return
+	nails.drop_open_nail()
+	nail_step = NailStep.TESTED
+	_after(Happening.GUST)
+
+
+## The orange button sets the roof, or tests the nails in the wind.
+func can_use_roof_button() -> bool:
+	if phase != Phase.NAIL:
+		return not site().roof_on
+	if is_nailing():
+		return nails.is_last()
+	return not can_move_on()
+
+
+## Skip the framing, for someone who has already done it.
+func skip_to_nailing() -> void:
+	if phase >= Phase.NAIL:
+		return
+	front = WallSite.new(WallPlan.front())
+	front.parts[WallPlan.BEAM] = front.plan.beam_of(WallPlan.BeamSize.TWO_2X6)
+	for id in front.plan.plan_studs + ([&"jack_left", &"jack_right"] as Array[StringName]):
+		front.parts[id] = front.plan.vertical(id, front.beam())
+	front.roof_on = true
+	front.settle()
+	goal_pulled_header = true
+	goal_pulled_spare = true
+	phase = Phase.EXPLORE
+	move_on()
+
+
 func set_roof() -> bool:
 	if tools().is_empty() or not site().set_roof():
 		return false
@@ -96,13 +178,19 @@ func set_roof() -> bool:
 
 
 func can_rewind() -> bool:
+	if is_nailing():
+		return not nails.nails.is_empty()
 	return not tools().is_empty() and site().can_rewind()
 
 
 func rewind() -> bool:
 	if not can_rewind():
 		return false
-	site().rewind()
+	if is_nailing():
+		nails.undo()
+		last_hit = NailJob.Hit.STARTED
+	else:
+		site().rewind()
 	_after(Happening.REWOUND)
 	return true
 
@@ -114,6 +202,10 @@ func can_move_on() -> bool:
 	match phase:
 		Phase.EXPLORE:
 			return goal_pulled_header and goal_pulled_spare
+		Phase.NAIL:
+			if is_nailing():
+				return not nails.is_last()
+			return nail_step == NailStep.TESTED and nails.loose().is_empty()
 		Phase.SIDE:
 			return goal_pulled_side_header
 		Phase.CREW:
@@ -126,8 +218,17 @@ func can_move_on() -> bool:
 func move_on() -> bool:
 	if not can_move_on():
 		return false
+	if is_nailing():
+		nails.next_joint()
+		last_hit = NailJob.Hit.STARTED
+		_after(Happening.NEXT_STUD)
+		return true
 	match phase:
 		Phase.EXPLORE:
+			nails = NailJob.new(front)
+			nail_step = NailStep.LOOSE
+			phase = Phase.NAIL
+		Phase.NAIL:
 			side = WallSite.new(WallPlan.side())
 			side.parts[WallPlan.BEAM] = side.plan.beam_of(WallPlan.BeamSize.TWO_2X6)
 			for id: StringName in [&"jack_left", &"jack_right"]:

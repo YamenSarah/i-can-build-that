@@ -8,6 +8,8 @@ const TOOL_NAMES: Dictionary[WallSite.Tool, String] = {
 	WallSite.Tool.SMALL_BEAM: "Small beam\none 2x4",
 	WallSite.Tool.BIG_BEAM: "Big beam\ntwo 2x6s",
 	WallSite.Tool.HUGE_BEAM: "Huge beam\ntwo 2x10s",
+	WallSite.Tool.HAMMER: "Hammer",
+	WallSite.Tool.NAIL_GUN: "Nail gun",
 }
 
 ## Each note joins the notebook in the phase that teaches it.
@@ -36,6 +38,14 @@ const NOTEBOOK: Array[Array] = [
 		WindowWallLevel.Phase.EXPLORE,
 		"Top plate",
 		"The doubled 2x4 along the top. It passes the roof's weight to the studs."
+	],
+	[
+		WindowWallLevel.Phase.SIDE,
+		"Nails",
+		(
+			"Two or three through the plate into the end of each stud. Weight presses a stud in "
+			+ "place, but nails keep it there when wind pushes and lifts."
+		)
 	],
 	[
 		WindowWallLevel.Phase.CREW,
@@ -73,13 +83,24 @@ static func part_name(part: WallPart) -> String:
 
 
 static func roof_button(level: WindowWallLevel) -> String:
+	match level.nail_step if level.phase == WindowWallLevel.Phase.NAIL else -1:
+		WindowWallLevel.NailStep.LOOSE:
+			return "Let the wind blow"
+		WindowWallLevel.NailStep.LYING:
+			return "Test the wind"
+		WindowWallLevel.NailStep.TESTED:
+			return "Lay it down"
 	return "Set the roofs" if level.phase == WindowWallLevel.Phase.CREW else "Set the roof"
 
 
 static func next_button(level: WindowWallLevel) -> String:
 	match level.phase:
 		WindowWallLevel.Phase.EXPLORE:
-			return "Side window"
+			return "Nail it"
+		WindowWallLevel.Phase.NAIL:
+			return (
+				"Next stud" if level.nail_step == WindowWallLevel.NailStep.LYING else "Side window"
+			)
 		WindowWallLevel.Phase.SIDE:
 			return "Call the crew"
 		WindowWallLevel.Phase.CREW:
@@ -94,6 +115,8 @@ static func goals(level: WindowWallLevel) -> String:
 				"Pull pieces out\n%s The header\n%s One the wall can spare"
 				% [_tick(level.goal_pulled_header), _tick(level.goal_pulled_spare)]
 			)
+		WindowWallLevel.Phase.NAIL:
+			return NailingText.goals(level)
 		WindowWallLevel.Phase.SIDE:
 			return "The side window\n%s Pull its header" % _tick(level.goal_pulled_side_header)
 		WindowWallLevel.Phase.CREW:
@@ -109,6 +132,8 @@ static func message(level: WindowWallLevel) -> String:
 		return "Passed. You can say what every piece in this wall is doing, and that's framing."
 	if level.is_tracing():
 		return _tracing(level)
+	if level.phase == WindowWallLevel.Phase.NAIL:
+		return NailingText.message(level)
 	match level.site().outcome:
 		WallSite.Outcome.NOT_TESTED:
 			return _building(level)
@@ -242,7 +267,7 @@ static func _holding(level: WindowWallLevel) -> String:
 			% roundi(site.pulled_pounds)
 		)
 	if level.can_move_on():
-		return "You know this wall. Keep pulling pieces, or go on to the side window."
+		return "You know this wall. Keep pulling pieces, or go on and nail it together."
 	return (
 		"It holds. That beam is a header, and the short posts under it are jack studs. "
 		+ "Now pull pieces out and see which ones matter."

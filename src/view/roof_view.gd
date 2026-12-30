@@ -12,6 +12,8 @@ const BOARD_STEP := 14.0
 const LIFTED := 0.95
 
 var on_wall := false
+## How far the wall under the front edge has leaned over, in meters.
+var sideways := 0.0
 
 var _plan: WallPlan
 var _depth: float
@@ -58,6 +60,7 @@ func follow(plate_drop: Callable, delta: float) -> void:
 		_speed = 0.0
 		_height = lerpf(_height, LIFTED, 1.0 - exp(-5.0 * delta))
 	var shape := PackedFloat32Array([snappedf(_height, 0.0005)])
+	shape.append(snappedf(sideways, 0.0005))
 	for x in _plan.rafter_spots:
 		shape.append(snappedf(plate_drop.call(x), 0.005) if _height < 0.01 else 0.0)
 	if shape != _last_shape:
@@ -91,14 +94,15 @@ func _batch(size: Vector3, color: Color, count: int) -> MultiMesh:
 	return batch
 
 
-## Place everything. The first number is how high the roof is, the rest the drop at each rafter.
+## Place everything. The first numbers are how high the roof is and how far its front edge
+## has moved sideways. The rest are the drop at each rafter.
 func _draw(shape: PackedFloat32Array) -> void:
 	var lift := Vector3(0, shape[0], 0)
 	var slopes: Array[Transform3D] = []
 	for index in _plan.rafter_spots.size():
 		var x := _plan.rafter_spots[index]
-		var top := Vector2(x, _plan.plate_top() - shape[index + 1])
-		var front := LumberMesh.to_local_point(_plan, top)
+		var top := Vector2(x, _plan.plate_top() - shape[index + 2])
+		var front := LumberMesh.to_local_point(_plan, top) + Vector3(shape[1], 0, 0)
 		var back := LumberMesh.to_local_point(_plan, Vector2(x, _back_height), -_depth)
 		var slope := Transform3D(Basis.looking_at(front - back, Vector3.UP), front + lift)
 		slopes.append(slope)
