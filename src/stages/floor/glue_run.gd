@@ -4,7 +4,7 @@ extends RefCounted
 
 const PIECES := 11
 ## How far from the middle of a joist a stroke still lands on it.
-const REACH := 3.5
+const REACH := 5.0
 
 var sheet: Rect2
 ## The x of each joist, by its number in the plan.

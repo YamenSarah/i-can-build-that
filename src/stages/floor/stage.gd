@@ -2,6 +2,8 @@ class_name FloorStage
 extends Stage
 ## Stage 2, the floor: connects its rules to the 3D floor, the camera and the buttons.
 
+const AIM_HELP := 5.5
+
 var level := FloorLevel.new()
 var tool := &"joist"
 var view: FloorView
@@ -62,7 +64,7 @@ func stroke_started(at: Vector2) -> void:
 		_glue_from = view.point_at(camera, at, FloorPlan.JOIST_TOP)
 		stroke_moved(at)
 	elif tool == &"drill":
-		_driving = level.start_screw(view.point_at(camera, at, 0.0))
+		_driving = level.start_screw(_steady(view.point_at(camera, at, 0.0)))
 
 
 func stroke_moved(at: Vector2) -> void:
@@ -105,6 +107,14 @@ func next() -> void:
 
 func show_flow(on: bool) -> void:
 	view.show_flow(on)
+
+
+## A finger is wider than a joist, so a tap near one lands on it. Halfway between two still misses.
+func _steady(spot: Vector2) -> Vector2:
+	for x in level.screws.joists:
+		if absf(spot.x - x) < AIM_HELP:
+			return Vector2(x + (spot.x - x) * 0.1, spot.y)
+	return spot
 
 
 func _pull(at: Vector2) -> void:
@@ -230,26 +240,33 @@ func _look(seconds := OrbitCamera.GLIDE) -> void:
 			camera.go_to(Vector3(0, 0, middle), 0.0, 0.0, 3.1, deg_to_rad(54.0), seconds)
 		FloorLevel.Step.TESTING:
 			var middle := level.plan.middle() * inch
-			camera.go_to(Vector3(0, 0.45, middle), 0.0, deg_to_rad(-12.0), 4.9, deg_to_rad(20.0))
+			camera.go_to(Vector3(0, 0.45, middle), 0.0, deg_to_rad(-12.0), 4.7, deg_to_rad(25.0))
 		FloorLevel.Step.PASSED, FloorLevel.Step.FAILED:
 			pass
 		_:
 			var middle := level.plan.middle() * inch
 			camera.go_to(
-				Vector3(0, -0.1, middle), 0.0, deg_to_rad(-18.0), 4.4, deg_to_rad(40.0), seconds
+				Vector3(0, -0.15, middle + 0.1),
+				0.0,
+				deg_to_rad(-11.0),
+				4.0,
+				deg_to_rad(42.0),
+				seconds
 			)
 
 
 func _refresh() -> void:
 	var tools := level.tools()
 	if not tool in tools and not tools.is_empty():
-		tool = &"pull" if level.step == FloorLevel.Step.PASSED else tools[0]
+		# The finished floor stays whole until the player asks to take it apart.
+		tool = &"" if level.step == FloorLevel.Step.PASSED else tools[0]
 	if level.step == FloorLevel.Step.FILL and tool != &"pull" and level.spots_for(tool).is_empty():
 		tool = &"foam" if not level.spots_for(&"foam").is_empty() else &"joist"
 	var offered: Array[StringName] = []
 	if tool in [&"joist", &"foam"]:
 		offered = _ids(tool, level.spots_for(tool))
 	view.offer(offered)
+	view.look_under(tool == &"pull")
 	view.sync()
 	hud.set_flow("Weight view" if level.step >= FloorLevel.Step.TESTING else "")
 	if level.step == FloorLevel.Step.TESTING:

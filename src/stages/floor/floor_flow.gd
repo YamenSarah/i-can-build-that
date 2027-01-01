@@ -75,7 +75,7 @@ func _line(from: Vector3, to: Vector3, share: float) -> void:
 		return
 	var down := path.normalized()
 	var side := down.cross(Vector3.BACK if absf(down.z) < 0.9 else Vector3.UP).normalized()
-	var thick := 0.008 + 0.022 * share
+	var thick := 0.014 + 0.030 * share
 	line.transform = Transform3D(
 		Basis(side * thick, path, side.cross(down) * thick), (from + to) / 2.0 * INCH
 	)

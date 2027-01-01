@@ -91,9 +91,16 @@ func next() -> void:
 	finish(level.facts())
 
 
+## An upright phone is narrow, so step back until the whole pad fits across it.
+func _far(distance: float) -> float:
+	return distance * (1.22 if camera.keep_aspect == Camera3D.KEEP_WIDTH else 1.0)
+
+
 func _look_at_gravel() -> void:
 	var middle := level.plan.middle() * Blueprint.INCH
-	camera.go_to(Vector3(0.0, -0.3, middle + 0.12), 0.0, deg_to_rad(-9.0), 4.5, deg_to_rad(41.0))
+	camera.go_to(
+		Vector3(0.0, -0.3, middle + 0.12), 0.0, deg_to_rad(-9.0), _far(4.5), deg_to_rad(41.0)
+	)
 
 
 ## Step back far enough to see the whole door.

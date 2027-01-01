@@ -205,7 +205,7 @@ func can_move_on() -> bool:
 		Step.GLUE:
 			return true
 		Step.PASSED:
-			return true
+			return not joists.has(false)
 	return false
 
 

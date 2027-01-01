@@ -9,12 +9,13 @@ signal sheet_landed
 
 const INCH := Blueprint.INCH
 const SEE_THROUGH := preload("res://shaders/lumber_see_through.gdshader")
-const FOAM := Color("e3a0b2")
+const FOAM := Color("c9708c")
 const GLUE := Color("efe3b4")
-const STEEL := Color("8d97a5")
+const STEEL := Color("e8eef5")
+const BAD := Color("d8372b")
 const COLD := Color("bfe4ff")
 ## Inches a sound floor dips under someone. Bigger than real, so that it shows.
-const DIP := 0.18
+const DIP := 0.25
 const WALK_SECONDS := 5.0
 const SNOW_SECONDS := 2.2
 const BENDS := 33
@@ -32,6 +33,7 @@ var _sheets: Array[MeshInstance3D] = []
 var _glue := MultiMeshInstance3D.new()
 var _screws := MultiMeshInstance3D.new()
 var _marks := Node3D.new()
+var _nailing_job: NailJob
 var _nail_frame := Node3D.new()
 var _walker := PersonView.new(Color("8fc1ee"), Color.WHITE)
 var _weather := FallingWeather.new()
@@ -45,6 +47,7 @@ var _offered: Array[StringName] = []
 var _test: Tween
 var _laying: Tween
 var _flowing := false
+var _looking_under := false
 var _time := 0.0
 var _last_step := 0
 
@@ -118,12 +121,17 @@ func sync() -> void:
 		_stop_test()
 	_nail_frame.visible = step == FloorLevel.Step.NAIL
 	if step == FloorLevel.Step.NAIL:
-		if not nailing or nailing._job != _level.nails:
+		if not nailing or _nailing_job != _level.nails:
 			_set_up_nailing()
 		nailing.sync()
 	if step != FloorLevel.Step.GLUE:
 		_gun.visible = false
-	_see_through(_flowing or (step == FloorLevel.Step.PASSED and _level.joists.has(false)))
+	_see_through(_flowing or (covered and (_looking_under or _level.joists.has(false))))
+
+
+## Turn the sheets to glass, so the joists under them can be picked.
+func look_under(on: bool) -> void:
+	_looking_under = on
 
 
 func show_flow(on: bool) -> void:
@@ -401,9 +409,11 @@ func _set_up_batch(node: MultiMeshInstance3D, color: Color, size: Vector3) -> vo
 	node.multimesh = MultiMesh.new()
 	node.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	if node == _screws:
+		# Screws that hold nothing stand out.
+		node.multimesh.use_colors = true
 		var head := CylinderMesh.new()
-		head.top_radius = 0.22 * INCH
-		head.bottom_radius = 0.16 * INCH
+		head.top_radius = 0.55 * INCH
+		head.bottom_radius = 0.40 * INCH
 		head.height = INCH
 		head.radial_segments = 10
 		head.rings = 0
@@ -414,6 +424,7 @@ func _set_up_batch(node: MultiMeshInstance3D, color: Color, size: Vector3) -> vo
 		node.multimesh.mesh = box
 	var material := StandardMaterial3D.new()
 	material.albedo_color = color
+	material.vertex_color_use_as_albedo = node == _screws
 	material.roughness = 0.4
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -440,8 +451,11 @@ func _draw_glue() -> void:
 ## The player's screws, and the crew's copies of them once the whole floor is down.
 func _draw_screws() -> void:
 	var heads: Array[Vector3] = []
+	var bad := 0
 	if _level.screws and _level.step >= FloorLevel.Step.SCREW:
 		for screw in _level.screws.screws:
+			if screw != _level.screws.driving and not screw.holds():
+				bad |= 1 << heads.size()
 			var above := clampf((1.0 - screw.depth) * 2.0, -0.05, 2.0)
 			heads.append(Vector3(screw.at.x, above, screw.at.y))
 		if _level.step >= FloorLevel.Step.TESTING:
@@ -452,6 +466,8 @@ func _draw_screws() -> void:
 		var at := Vector3(heads[index].x, above / 2.0, heads[index].z) * INCH
 		var tall := Basis().scaled(Vector3(1.0, maxf(above, 0.05), 1.0))
 		_screws.multimesh.set_instance_transform(index, Transform3D(tall, at))
+		var is_bad := index < 60 and bad & (1 << index)
+		_screws.multimesh.set_instance_color(index, BAD if is_bad else Color.WHITE)
 
 
 func _crew_screws() -> Array[Vector3]:
@@ -488,8 +504,8 @@ func _mark_sheet() -> void:
 
 func _build_ring() -> void:
 	var torus := TorusMesh.new()
-	torus.inner_radius = 0.45 * INCH
-	torus.outer_radius = 0.62 * INCH
+	torus.inner_radius = 0.75 * INCH
+	torus.outer_radius = 1.05 * INCH
 	torus.rings = 32
 	torus.ring_segments = 6
 	_ring.mesh = torus
@@ -507,6 +523,7 @@ func _set_up_nailing() -> void:
 	face.width = _level.plan.width
 	face.stud_top = -WallPlan.LUMBER * 2.0
 	nailing = NailingView.new(face, _level.nails)
+	_nailing_job = _level.nails
 	_nail_frame.add_child(nailing)
 	_nail_frame.rotation.x = PI / 2.0
 	_nail_frame.position = (
