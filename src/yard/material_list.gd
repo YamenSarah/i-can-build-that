@@ -8,8 +8,6 @@ const STUD_SPACING := 16.0
 const FOOT := 12.0
 ## How far the roof reaches past the walls.
 const OVERHANG := 12.0
-## The gravel reaches this far past the office on every side.
-const PAD_EDGE := 20.0
 
 
 static func for_stage(stage: StringName) -> Array[MaterialCount]:
@@ -74,12 +72,11 @@ static func _cover(
 
 
 static func _gravel() -> MaterialCount:
-	var wide := (OfficeSizes.WIDTH + PAD_EDGE * 2.0) / FOOT
-	var deep := (OfficeSizes.DEPTH + PAD_EDGE * 2.0) / FOOT
+	var pad := _floor_plan().pad().size / FOOT
 	var count := MaterialCount.make(&"gravel", "Gravel", "half yard", "half yards")
-	var cubic := roundf(wide * deep / 3.0)
+	var cubic := roundf(pad.x * pad.y * FloorPlan.GRAVEL_DEEP / FOOT)
 	count.steps = [
-		"Pad: %s by %s feet, 4 inches deep" % [count.number(wide), count.number(deep)],
+		"Pad: %s by %s feet, 4 inches deep" % [count.number(pad.x), count.number(pad.y)],
 		"That is about %s cubic feet" % count.number(cubic),
 		"Gravel comes by the half yard, which is 13.5 cubic feet",
 	]
@@ -94,7 +91,22 @@ static func _gravel() -> MaterialCount:
 
 
 static func _skids() -> MaterialCount:
-	return MaterialCount.make(&"skids", "Skids", "skid", "skids").along(OfficeSizes.DEPTH, 42.0)
+	var count := MaterialCount.make(&"skids", "Skids", "skid", "skids")
+	count.total = _floor_plan().skid_zs().size()
+	count.steps = [
+		(
+			"One %s inches in from the front, and one from the back"
+			% count.number(FloorPlan.PAD_MARGIN)
+		),
+		"One more in the middle, so the joists do not sag = %s" % count.amount(),
+	]
+	count.marks = int(count.total)
+	count.sketch = MaterialCount.Sketch.ROW
+	return count
+
+
+static func _floor_plan() -> FloorPlan:
+	return FloorPlan.new(OfficeSizes.WIDTH, OfficeSizes.DEPTH)
 
 
 static func _floor_foam() -> MaterialCount:

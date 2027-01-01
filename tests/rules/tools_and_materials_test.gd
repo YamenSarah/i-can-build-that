@@ -67,3 +67,16 @@ func test_lengths_that_do_not_divide_evenly_round_up() -> void:
 	var count := MaterialCount.make(&"x", "X", "stud", "studs").along(100.0, 16.0)
 	assert_float(count.total).is_equal(8.0)
 	assert_str(count.steps[1]).contains("6.25, rounded up to 7")
+
+
+func test_the_base_and_floor_counts_match_the_drawing() -> void:
+	var plan := FloorPlan.new(OfficeSizes.WIDTH, OfficeSizes.DEPTH)
+	var totals := {}
+	for stage: StringName in [&"base", &"floor"]:
+		for count in MaterialList.for_stage(stage):
+			totals[count.id] = int(count.total)
+	assert_int(totals[&"gravel"]).is_equal(ceili(plan.gravel_yards() * 2.0))
+	assert_int(totals[&"skids"]).is_equal(plan.skid_zs().size())
+	assert_int(totals[&"joists"]).is_equal(plan.joist_count())
+	assert_int(totals[&"floor_sheets"]).is_equal(plan.sheets().size())
+	assert_int(totals[&"floor_foam"]).is_equal(plan.joist_count() - 1)
