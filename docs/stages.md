@@ -1,6 +1,6 @@
 # Writing a stage
 
-The office is built in nine stages, listed in `src/game/stage_list.gd`. `BuildGame` (`scenes/build.tscn`) runs them one after another on the same site, with one camera, one set of buttons and one sound player.
+The office is built in nine stages, listed in `src/game/stage_list.gd`. `BuildGame` (`scenes/build.tscn`) runs them one after another on the same site, with one camera, one set of buttons and one sound player. The game opens in `scenes/game.tscn`, which shows the menu, starts `BuildGame` and saves after each stage.
 
 ## Files
 

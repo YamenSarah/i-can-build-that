@@ -60,16 +60,22 @@ static func label(text: String, size: int, color := CHALK, lettered := false) ->
 	return made
 
 
-## Keep a full-screen container clear of the edges, and of the notch and home bar on phones.
-static func keep_safe(edges: MarginContainer) -> void:
-	var margins := {"left": 16.0, "top": 14.0, "right": 16.0, "bottom": 14.0}
+## Room to leave around the edges, clear of the notch and the home bar on phones.
+static func safe_margins(viewport: Viewport, least := Vector2(16, 14)) -> Dictionary:
+	var margins := {"left": least.x, "top": least.y, "right": least.x, "bottom": least.y}
 	if OS.has_feature("mobile"):
 		var safe := Rect2(DisplayServer.get_display_safe_area())
 		var screen := Vector2(DisplayServer.window_get_size())
-		var scale := edges.get_viewport().get_visible_rect().size / screen
+		var scale := viewport.get_visible_rect().size / screen
 		margins.left = maxf(margins.left, safe.position.x * scale.x)
 		margins.top = maxf(margins.top, safe.position.y * scale.y)
 		margins.right = maxf(margins.right, (screen.x - safe.end.x) * scale.x)
 		margins.bottom = maxf(margins.bottom, (screen.y - safe.end.y) * scale.y)
+	return margins
+
+
+## Keep a full-screen container inside those margins.
+static func keep_safe(edges: MarginContainer) -> void:
+	var margins := safe_margins(edges.get_viewport())
 	for side: String in margins:
 		edges.add_theme_constant_override("margin_" + side, int(margins[side]))

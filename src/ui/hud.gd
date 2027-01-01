@@ -35,6 +35,7 @@ var notebook_button: Button
 var yard_button: Button
 var next_button: Button
 var shortcut_button: Button
+var sound_button: Button
 var message := Label.new()
 var goals := Label.new()
 var header := UiKit.label("", 22, UiKit.CHALK, true)
@@ -220,18 +221,18 @@ func _build_notebook() -> void:
 	# On a phone the notebook covers the button that opened it.
 	var close := UiKit.button("Close", UiKit.BLUE)
 	close.pressed.connect(func() -> void: notebook_button.button_pressed = false)
-	var sound := UiKit.button("Sound on", UiKit.DEEP, true)
-	sound.button_pressed = true
-	sound.toggled.connect(
+	sound_button = UiKit.button("Sound on", UiKit.DEEP, true)
+	sound_button.button_pressed = true
+	sound_button.toggled.connect(
 		func(on: bool) -> void:
-			sound.text = "Sound on" if on else "Sound off"
+			sound_button.text = "Sound on" if on else "Sound off"
 			sound_toggled.emit(on)
 	)
 	_menu_button = UiKit.button("Menu", UiKit.DEEP)
 	_menu_button.pressed.connect(menu_pressed.emit)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", GAP)
-	for button: Button in [sound, _menu_button, close]:
+	for button: Button in [sound_button, _menu_button, close]:
 		button.custom_minimum_size.x = 90
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(button)
