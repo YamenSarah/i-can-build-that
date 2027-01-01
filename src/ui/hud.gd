@@ -38,7 +38,7 @@ var shortcut_button: Button
 var sound_button: Button
 var message := Label.new()
 var goals := Label.new()
-var header := UiKit.label("", 22, UiKit.CHALK, true)
+var header := UiKit.label("", 20, UiKit.CHALK, true)
 var notebook := PanelContainer.new()
 var card := StageCard.new()
 ## What the player learned in earlier stages, as [title, text] pairs.
