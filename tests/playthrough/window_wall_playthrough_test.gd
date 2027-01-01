@@ -8,7 +8,7 @@ const SMALL := Vector2i(80, 45)
 ## Average difference per color channel, 0 to 1. Graphics cards differ slightly.
 const TOLERANCE := 0.02
 
-var game: WindowWallGame
+var game: WallsStage
 var pictures: Dictionary[String, Image] = {}
 
 
@@ -40,7 +40,7 @@ func _click(at: Vector2) -> void:
 
 
 func _build(tool: WallSite.Tool, id: StringName) -> void:
-	game.hud.tool_buttons[tool].pressed.emit()
+	game.hud.tool_buttons[WindowWallText.TOOL_IDS[tool]].pressed.emit()
 	_tap(game.wall.spot_boxes, id)
 	(
 		assert_bool(game.level.site().parts.has(id))
@@ -50,7 +50,7 @@ func _build(tool: WallSite.Tool, id: StringName) -> void:
 
 
 func _pull(id: StringName) -> void:
-	game.hud.tool_buttons[WallSite.Tool.PULL].pressed.emit()
+	game.hud.tool_buttons[&"pull"].pressed.emit()
 	_tap(game.wall.part_boxes(), id)
 	(
 		assert_bool(game.level.site().parts.has(id))
@@ -74,8 +74,8 @@ func _nail(index: int, z: float) -> void:
 
 
 func _use_wind() -> void:
-	assert_bool(game.hud.roof_button.visible).is_true()
-	game.hud.roof_button.pressed.emit()
+	assert_bool(game.hud.main_button.visible).is_true()
+	game.hud.main_button.pressed.emit()
 	await get_tree().create_timer(6.0).timeout
 
 
@@ -133,26 +133,25 @@ func _difference(a: Image, b: Image) -> float:
 
 
 func test_a_player_can_finish_the_level() -> void:
-	game = auto_free(load("res://scenes/window_wall.tscn").instantiate())
-	add_child(game)
+	game = StageSteps.open(self, &"walls") as WallsStage
 	await await_idle_frame()
 
 	# Follow the plan, and watch it fail.
 	for id in WallPlan.front().plan_studs:
 		_build(WallSite.Tool.STUD, id)
-	game.hud.roof_button.pressed.emit()
+	game.hud.main_button.pressed.emit()
 	assert_int(game.level.site().outcome).is_equal(WallSite.Outcome.FAILS)
 	await _look("sagging")
 
 	# Try a beam with nothing under it, then add jack studs.
 	game.hud.rewind_button.pressed.emit()
 	_build(WallSite.Tool.BIG_BEAM, &"beam")
-	game.hud.roof_button.pressed.emit()
+	game.hud.main_button.pressed.emit()
 	assert_bool(game.level.site().is_broken()).is_true()
 	game.hud.rewind_button.pressed.emit()
 	_build(WallSite.Tool.STUD, &"jack_left")
 	_build(WallSite.Tool.STUD, &"jack_right")
-	game.hud.roof_button.pressed.emit()
+	game.hud.main_button.pressed.emit()
 	assert_int(game.level.phase).is_equal(WindowWallLevel.Phase.EXPLORE)
 	await _look("holding")
 
@@ -170,7 +169,7 @@ func test_a_player_can_finish_the_level() -> void:
 	await _go_on(WindowWallLevel.Phase.NAIL)
 	await _use_wind()
 	assert_int(game.level.nails.loose().size()).is_equal(5)
-	game.hud.roof_button.pressed.emit()
+	game.hud.main_button.pressed.emit()
 	await get_tree().create_timer(2.0).timeout
 	for index in game.level.nails.joints.size():
 		for z: float in [-0.7, 0.7]:
@@ -189,14 +188,14 @@ func test_a_player_can_finish_the_level() -> void:
 	# The crew copy the front wall, missing stud included, and all three doors fail.
 	await _go_on(WindowWallLevel.Phase.CREW)
 	assert_bool(game.level.door.parts.has(&"stud_right")).is_false()
-	game.hud.roof_button.pressed.emit()
+	game.hud.main_button.pressed.emit()
 	assert_bool(game.level.door.is_broken()).is_true()
 	await _look("neighbors_sagging")
 	game.hud.rewind_button.pressed.emit()
 	_pull(&"beam")
 	_build(WallSite.Tool.HUGE_BEAM, &"beam")
 	_build(WallSite.Tool.STUD, &"stud_right")
-	game.hud.roof_button.pressed.emit()
+	game.hud.main_button.pressed.emit()
 
 	# Answer both of the inspector's questions by tapping the path.
 	await _go_on(WindowWallLevel.Phase.INSPECT)
@@ -204,7 +203,13 @@ func test_a_player_can_finish_the_level() -> void:
 	game.hud.next_button.pressed.emit()
 	_trace([&"sill", game.level.trace.asked, &"bottom_plate"])
 	await _go_on(WindowWallLevel.Phase.DONE)
-	assert_bool(game.hud.restart_button.visible).is_true()
 
-	game.hud.restart_button.pressed.emit()
-	assert_int(game.level.phase).is_equal(WindowWallLevel.Phase.FRAME)
+	# Hand the walls on to the next stage, without the stud that was left out.
+	var build := game.get_parent() as BuildGame
+	game.hud.next_button.pressed.emit()
+	assert_bool(build.hud.card.visible).is_true()
+	assert_array(build.state.fact(&"walls", "front_left_out", [])).is_equal(["stud_right"])
+	assert_array(build.state.fact(&"walls", "side_left_out", [])).is_equal(["beam"])
+	build.hud.card.again_button.pressed.emit()
+	assert_bool(build.hud.card.visible).is_false()
+	assert_int((build.stage as WallsStage).level.phase).is_equal(WindowWallLevel.Phase.FRAME)

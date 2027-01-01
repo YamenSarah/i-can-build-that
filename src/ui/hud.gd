@@ -1,20 +1,21 @@
 class_name Hud
 extends CanvasLayer
-## Buttons and words. Buttons are finger sized, and nothing here blocks taps on the wall.
+## The buttons and words every stage shares. A stage says what to show with the set_ functions,
+## and an empty label hides a button. Nothing here blocks taps on the site.
 
-signal tool_chosen(tool: WallSite.Tool)
-signal roof_pressed
+signal tool_chosen(id: StringName)
+signal main_pressed
 signal rewind_pressed
-signal weight_toggled(on: bool)
-signal restart_pressed
+signal flow_toggled(on: bool)
 signal next_pressed
 signal sound_toggled(on: bool)
-signal skip_pressed
+signal menu_pressed
+signal shortcut_pressed
 
-const DEEP := Color("0c2a50")
-const CHALK := Color("e4f1ff")
-const BLUE := Color("2c66ac")
-const ORANGE := Color("f59a2e")
+const DISCLAIMER := (
+	"Simplified US wood framing with teaching numbers. For a real project, "
+	+ "check your local code and permits."
+)
 ## The layout is drawn for this size, and scales with bigger and smaller windows.
 const DESIGN_SIZE := Vector2(1280, 720)
 ## Buttons never shrink below this, so they stay finger sized on a phone.
@@ -23,19 +24,22 @@ const SMALLEST_SCALE := 0.68
 const NARROW := 930.0
 ## Room kept free on each side of the message for the goals and the side buttons.
 const SIDE_ROOM := 258.0
-const GAP := 10
+const GAP := UiKit.GAP
 
-var tool_buttons: Dictionary[WallSite.Tool, Button] = {}
-var roof_button: Button
+var tool_buttons: Dictionary[StringName, Button] = {}
+var main_button: Button
 var rewind_button: Button
-var weight_button: Button
+var flow_button: Button
 var notebook_button: Button
-var restart_button: Button
 var next_button: Button
-var skip_button: Button
+var shortcut_button: Button
 var message := Label.new()
 var goals := Label.new()
+var header := UiKit.label("", 22, UiKit.CHALK, true)
 var notebook := PanelContainer.new()
+var card := StageCard.new()
+## What the player learned in earlier stages, as [title, text] pairs.
+var earlier_notes: Array = []
 
 var _goals_panel: PanelContainer
 var _edges := MarginContainer.new()
@@ -45,6 +49,7 @@ var _tray := GridContainer.new()
 var _under_message: Array[MarginContainer] = []
 var _over_tray := MarginContainer.new()
 var _note_width := 560.0
+var _stage_notes: Array = []
 var _notes := VBoxContainer.new()
 var _notes_scroll := ScrollContainer.new()
 
@@ -57,6 +62,7 @@ func _ready() -> void:
 	_build_side()
 	_build_bottom()
 	_build_notebook()
+	_place(card, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_CENTER)
 	get_window().size_changed.connect(_fit_screen)
 	_message_panel.resized.connect(_stack)
 	_tray.resized.connect(_stack)
@@ -86,6 +92,7 @@ func _fit_screen() -> void:
 	_note_width = minf(860.0, width - 80.0)
 	for label in _notes.find_children("*", "Label", true, false):
 		(label as Label).custom_minimum_size.x = _note_width
+	card.set_width(minf(560.0, width - 80.0))
 	_tray.columns = 2 if narrow else 4
 	_tray.size_flags_horizontal = Control.SIZE_FILL if narrow else Control.SIZE_SHRINK_BEGIN
 	_stack()
@@ -127,45 +134,6 @@ func _fit_safe_area() -> void:
 		_edges.add_theme_constant_override("margin_" + side, int(margins[side]))
 
 
-func _box(color: Color, border := Color.TRANSPARENT) -> StyleBoxFlat:
-	var style := StyleBoxFlat.new()
-	style.bg_color = color
-	style.set_corner_radius_all(5)
-	style.set_content_margin_all(12)
-	style.content_margin_left = 18
-	style.content_margin_right = 18
-	if border.a > 0.0:
-		style.border_color = border
-		style.set_border_width_all(2)
-	return style
-
-
-func _button(text: String, color: Color, toggle := false) -> Button:
-	var button := Button.new()
-	button.text = text
-	button.toggle_mode = toggle
-	button.focus_mode = Control.FOCUS_NONE
-	button.custom_minimum_size = Vector2(140, 68)
-	button.add_theme_font_size_override("font_size", 19)
-	var ink := DEEP if color == ORANGE else CHALK
-	var edge := ORANGE if color == ORANGE else Color(CHALK, 0.7)
-	for state: String in ["font_color", "font_hover_color", "font_focus_color"]:
-		button.add_theme_color_override(state, ink)
-	# A chosen tool is filled in with chalk.
-	var chosen := DEEP if toggle else ink
-	button.add_theme_color_override("font_pressed_color", chosen)
-	button.add_theme_color_override("font_hover_pressed_color", chosen)
-	button.add_theme_color_override("font_disabled_color", Color(ink, 0.5))
-	button.add_theme_stylebox_override("normal", _box(color, edge))
-	button.add_theme_stylebox_override("hover", _box(color.lightened(0.12), edge))
-	var down := CHALK if toggle else color.darkened(0.15)
-	button.add_theme_stylebox_override("pressed", _box(down, edge))
-	button.add_theme_stylebox_override(
-		"disabled", _box(Color(color.darkened(0.15), 0.85), Color(edge, 0.25))
-	)
-	return button
-
-
 func _place(control: Control, across: Control.SizeFlags, down: Control.SizeFlags) -> void:
 	control.size_flags_horizontal = across
 	control.size_flags_vertical = down
@@ -190,11 +158,13 @@ func _place_under_message(control: Control, across: Control.SizeFlags) -> void:
 func _build_message() -> void:
 	var panel := _message_panel
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", _box(Color(DEEP, 0.94), Color(CHALK, 0.7)))
+	panel.add_theme_stylebox_override(
+		"panel", UiKit.box(Color(UiKit.DEEP, 0.94), Color(UiKit.CHALK, 0.7))
+	)
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.add_theme_font_size_override("font_size", 21)
-	message.add_theme_color_override("font_color", CHALK)
+	message.add_theme_color_override("font_color", UiKit.CHALK)
 	panel.add_child(message)
 	_place(panel, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_BEGIN)
 
@@ -203,20 +173,24 @@ func _build_side() -> void:
 	var right := VBoxContainer.new()
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_theme_constant_override("separation", 10)
-	weight_button = _button("Weight view", DEEP, true)
-	weight_button.toggled.connect(func(on: bool) -> void: weight_toggled.emit(on))
-	notebook_button = _button("Notebook", DEEP, true)
+	flow_button = UiKit.button("Weight view", UiKit.DEEP, true)
+	flow_button.toggled.connect(func(on: bool) -> void: flow_toggled.emit(on))
+	notebook_button = UiKit.button("Notebook", UiKit.DEEP, true)
 	notebook_button.toggled.connect(func(on: bool) -> void: notebook.visible = on)
-	right.add_child(weight_button)
+	right.add_child(flow_button)
 	right.add_child(notebook_button)
 	_place_under_message(right, Control.SIZE_SHRINK_END)
 
 	_goals_panel = PanelContainer.new()
 	_goals_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_goals_panel.add_theme_stylebox_override("panel", _box(Color(DEEP, 0.82)))
+	_goals_panel.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.DEEP, 0.82)))
+	var lines := VBoxContainer.new()
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lines.add_child(header)
+	lines.add_child(goals)
+	_goals_panel.add_child(lines)
 	goals.add_theme_font_size_override("font_size", 17)
-	goals.add_theme_color_override("font_color", CHALK)
-	_goals_panel.add_child(goals)
+	goals.add_theme_color_override("font_color", UiKit.CHALK)
 	_place_under_message(_goals_panel, Control.SIZE_SHRINK_BEGIN)
 
 
@@ -225,35 +199,25 @@ func _build_bottom() -> void:
 	tray.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tray.add_theme_constant_override("h_separation", GAP)
 	tray.add_theme_constant_override("v_separation", GAP)
-	var group := ButtonGroup.new()
-	for tool: WallSite.Tool in WallSite.Tool.values():
-		var button := _button(WindowWallText.TOOL_NAMES[tool], DEEP, true)
-		button.button_group = group
-		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		button.pressed.connect(func() -> void: tool_chosen.emit(tool))
-		tool_buttons[tool] = button
-		tray.add_child(button)
 	_place(tray, Control.SIZE_SHRINK_BEGIN, Control.SIZE_SHRINK_END)
 
 	var actions := HBoxContainer.new()
 	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	actions.add_theme_constant_override("separation", 10)
-	restart_button = _button("Play again", DEEP)
-	restart_button.pressed.connect(restart_pressed.emit)
-	rewind_button = _button("Rewind", BLUE)
+	rewind_button = UiKit.button("Rewind", UiKit.BLUE)
 	rewind_button.pressed.connect(rewind_pressed.emit)
-	roof_button = _button("Set the roof", ORANGE)
-	roof_button.pressed.connect(roof_pressed.emit)
-	next_button = _button("Next", ORANGE)
+	main_button = UiKit.button("Test it", UiKit.ORANGE)
+	main_button.pressed.connect(main_pressed.emit)
+	next_button = UiKit.button("Next", UiKit.ORANGE)
 	next_button.pressed.connect(next_pressed.emit)
-	for button: Button in [restart_button, rewind_button, roof_button, next_button]:
+	for button: Button in [rewind_button, main_button, next_button]:
 		actions.add_child(button)
 	_place_in(_over_tray, actions, Control.SIZE_SHRINK_END, Control.SIZE_SHRINK_END)
 
 
 func _build_notebook() -> void:
 	notebook.visible = false
-	notebook.add_theme_stylebox_override("panel", _box(DEEP, CHALK))
+	notebook.add_theme_stylebox_override("panel", UiKit.box(UiKit.DEEP, UiKit.CHALK))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	notebook.add_child(column)
@@ -263,93 +227,173 @@ func _build_notebook() -> void:
 	_notes_scroll.add_child(_notes)
 	column.add_child(_notes_scroll)
 	# On a phone the notebook covers the button that opened it.
-	var close := _button("Close", BLUE)
+	var close := UiKit.button("Close", UiKit.BLUE)
 	close.pressed.connect(func() -> void: notebook_button.button_pressed = false)
-	var sound := _button("Sound on", DEEP, true)
+	var sound := UiKit.button("Sound on", UiKit.DEEP, true)
 	sound.button_pressed = true
 	sound.toggled.connect(
 		func(on: bool) -> void:
 			sound.text = "Sound on" if on else "Sound off"
 			sound_toggled.emit(on)
 	)
+	var menu := UiKit.button("Menu", UiKit.DEEP)
+	menu.pressed.connect(menu_pressed.emit)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", GAP)
-	for button: Button in [sound, close]:
+	for button: Button in [sound, menu, close]:
+		button.custom_minimum_size.x = 90
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(button)
 	column.add_child(row)
-	skip_button = _button("Skip to nailing", ORANGE)
-	skip_button.pressed.connect(
+	shortcut_button = UiKit.button("", UiKit.ORANGE)
+	shortcut_button.pressed.connect(
 		func() -> void:
 			notebook_button.button_pressed = false
-			skip_pressed.emit()
+			shortcut_pressed.emit()
 	)
-	column.add_child(skip_button)
+	column.add_child(shortcut_button)
 	_place(notebook, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_CENTER)
 
 
-func _write_notebook(phase: WindowWallLevel.Phase) -> void:
+## Start a stage with nothing on screen.
+func clear() -> void:
+	set_header("")
+	set_message("")
+	set_goals("")
+	set_tools([], &"")
+	set_main("")
+	set_next("")
+	set_rewind(false)
+	set_flow("")
+	set_shortcut("")
+	flow_button.set_pressed_no_signal(false)
+	notebook_button.button_pressed = false
+	card.visible = false
+	earlier_notes = []
+	set_notes([])
+
+
+func set_header(text: String) -> void:
+	header.text = text
+	header.visible = text != ""
+	_goals_panel.visible = header.visible or goals.visible
+
+
+func set_message(text: String) -> void:
+	message.text = text
+	_message_panel.visible = text != ""
+	_stack()
+
+
+func set_goals(text: String) -> void:
+	goals.text = text
+	goals.visible = text != ""
+	_goals_panel.visible = header.visible or goals.visible
+
+
+## Fill the tray. Calling it again with the same tools only updates them.
+func set_tools(choices: Array[ToolChoice], chosen: StringName) -> void:
+	var ids: Array = choices.map(func(choice: ToolChoice) -> StringName: return choice.id)
+	if ids != tool_buttons.keys():
+		for button: Button in tool_buttons.values():
+			_tray.remove_child(button)
+			button.queue_free()
+		tool_buttons.clear()
+		for id: StringName in ids:
+			tool_buttons[id] = _tool_button(id)
+	for choice in choices:
+		var button := tool_buttons[choice.id]
+		button.text = choice.label
+		button.disabled = not choice.usable
+		button.set_pressed_no_signal(choice.id == chosen)
+	_tray.visible = not choices.is_empty()
+	_stack()
+
+
+func _tool_button(id: StringName) -> Button:
+	var button := UiKit.button("", UiKit.DEEP, true)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.pressed.connect(
+		func() -> void:
+			for other in tool_buttons:
+				tool_buttons[other].set_pressed_no_signal(other == id)
+			tool_chosen.emit(id)
+	)
+	_tray.add_child(button)
+	return button
+
+
+## The one orange button: a test, or whatever matters most right now.
+func set_main(label: String) -> void:
+	_label_button(main_button, label)
+
+
+func set_next(label: String) -> void:
+	_label_button(next_button, label)
+
+
+func set_rewind(shown: bool, usable := true) -> void:
+	rewind_button.visible = shown
+	rewind_button.disabled = not usable
+
+
+## The button that shows what moves through the building, such as weight, water or heat.
+func set_flow(label: String, usable := true) -> void:
+	_label_button(flow_button, label)
+	flow_button.disabled = not usable
+
+
+func is_flow_on() -> bool:
+	return flow_button.visible and flow_button.button_pressed and not flow_button.disabled
+
+
+## An extra button in the notebook.
+func set_shortcut(label: String) -> void:
+	_label_button(shortcut_button, label)
+
+
+func _label_button(button: Button, label: String) -> void:
+	button.text = label
+	button.visible = label != ""
+
+
+## What this stage has taught so far, as [title, text] pairs. Say something else until then.
+func set_notes(notes: Array, nothing_yet := "") -> void:
+	_stage_notes = notes
 	for child in _notes.get_children():
 		_notes.remove_child(child)
 		child.queue_free()
-	_note(_notes, "Site notebook", 30, CHALK, true)
-	if phase < WindowWallLevel.Phase.EXPLORE:
-		_note(_notes, "Parts get written down here once you've made them work.", 18, CHALK)
-	for entry: Array in WindowWallText.NOTEBOOK:
-		if phase >= entry[0]:
-			_note(_notes, entry[1], 23, ORANGE, true)
-			_note(_notes, entry[2], 17, CHALK)
-	_note(_notes, WindowWallText.DISCLAIMER, 14, Color(CHALK, 0.75))
+	_note("Site notebook", 30, UiKit.CHALK, true)
+	if notes.is_empty() and nothing_yet:
+		_note(nothing_yet, 18)
+	for note: Array in notes + _older_notes():
+		_note(note[0], 23, UiKit.ORANGE, true)
+		_note(note[1], 17)
+	_note(DISCLAIMER, 14, Color(UiKit.CHALK, 0.75))
 
 
-func _note(column: Node, text: String, size: int, color: Color, lettered := false) -> void:
-	var label := Label.new()
-	label.text = text
+func notes_now() -> Array:
+	return _stage_notes
+
+
+## Earlier notes, without the ones this stage has just written again.
+func _older_notes() -> Array:
+	var titles := _stage_notes.map(func(note: Array) -> String: return note[0])
+	return earlier_notes.filter(func(note: Array) -> bool: return not note[0] in titles)
+
+
+func _note(text: String, size: int, color := UiKit.CHALK, lettered := false) -> void:
+	var label := UiKit.label(text, size, color, lettered)
 	label.custom_minimum_size = Vector2(_note_width, 0)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
-	if lettered:
-		label.add_theme_font_override("font", Blueprint.LETTERING)
-	column.add_child(label)
+	_notes.add_child(label)
 
 
-func refresh(level: WindowWallLevel, tool: WallSite.Tool) -> void:
-	message.text = WindowWallText.message(level)
-	var tools := level.tools()
-	_tray.visible = not tools.is_empty()
-	for each: WallSite.Tool in tool_buttons:
-		var button := tool_buttons[each]
-		button.visible = each in tools
-		button.set_pressed_no_signal(each == tool)
-		var needs_spot := not (
-			each in [WallSite.Tool.PULL, WallSite.Tool.HAMMER, WallSite.Tool.NAIL_GUN]
-		)
-		var useful := not needs_spot or not level.spots_for(each).is_empty()
-		button.disabled = level.site().is_broken() or not useful
-	roof_button.visible = level.can_use_roof_button()
-	skip_button.visible = level.phase < WindowWallLevel.Phase.NAIL
-	roof_button.text = WindowWallText.roof_button(level)
-	next_button.visible = level.can_move_on()
-	next_button.text = WindowWallText.next_button(level)
-	rewind_button.visible = not tools.is_empty()
-	rewind_button.disabled = not level.can_rewind()
-	restart_button.visible = level.phase == WindowWallLevel.Phase.DONE
-	# Seeing the answer would spoil the inspector's question.
-	weight_button.disabled = (
-		(level.is_tracing() and not level.trace.is_finished()) or level.is_nailing()
-	)
-	goals.text = WindowWallText.goals(level)
-	_goals_panel.visible = goals.text != ""
-	_write_notebook(level.phase)
-	_stack()
-
-
-## While something plays out on site, say so and put the buttons away.
+## While something plays out on site, say so and put the buttons away. Set them again after.
 func wait_with(text: String) -> void:
-	message.text = text
-	_tray.visible = false
-	_goals_panel.visible = false
-	for button: Button in [roof_button, next_button, rewind_button]:
-		button.visible = false
-	_stack()
+	set_message(text)
+	set_goals("")
+	set_tools([], &"")
+	set_main("")
+	set_next("")
+	set_rewind(false)
