@@ -126,7 +126,7 @@ func sync() -> void:
 		nailing.sync()
 	if step != FloorLevel.Step.GLUE:
 		_gun.visible = false
-	_see_through(_flowing or (covered and (_looking_under or _level.joists.has(false))))
+	_see_through(covered and (_flowing or _looking_under or _level.joists.has(false)))
 
 
 ## Turn the sheets to glass, so the joists under them can be picked.

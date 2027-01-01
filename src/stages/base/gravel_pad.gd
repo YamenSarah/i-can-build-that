@@ -82,6 +82,7 @@ func drop_load(at: Vector2) -> void:
 		cells = [_nearest_cell(at)]
 	for index in cells:
 		heights[index] += load / cells.size()
+		_loosen(index, load / cells.size())
 	load = 0.0
 
 

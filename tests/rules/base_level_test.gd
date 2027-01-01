@@ -53,7 +53,7 @@ func test_laying_the_level_again_turns_it_and_raking_makes_it_out_of_date() -> v
 func test_a_flat_packed_base_passes() -> void:
 	BaseFloorSteps.finish_base(level)
 	assert_int(level.step).is_equal(BaseLevel.Step.PASSED)
-	assert_float(level.facts().out_of_level).is_less(BaseLevel.LEVEL_ENOUGH)
+	assert_float(level.facts().out_of_level).is_less(BaseLevel.SWINGS_AT)
 
 
 func test_heaps_left_alone_make_the_door_swing() -> void:
@@ -78,6 +78,30 @@ func test_loose_gravel_sinks_unevenly_even_when_it_was_level() -> void:
 	BaseFloorSteps.set_skids(level)
 	level.test()
 	assert_int(level.fault).is_equal(BaseLevel.Fault.NONE)
+
+
+func test_rewinding_past_a_failed_test_never_brings_skids_back() -> void:
+	BaseFloorSteps.rake_flat(level, 1)
+	BaseFloorSteps.set_skids(level)
+	level.test()
+	level.show_result()
+	while level.rewind():
+		assert_int(level.skids_set()).is_equal(0)
+	assert_bool(level.can_use(&"rake")).is_true()
+
+
+func test_a_tap_with_the_rake_leaves_nothing_to_rewind() -> void:
+	level.start_rake(Vector2.ZERO)
+	level.end_rake()
+	assert_bool(level.can_rewind()).is_false()
+
+
+func test_gravel_dropped_on_a_packed_patch_is_loose() -> void:
+	BaseFloorSteps.pack_all(level)
+	var spot := level.pad.area.get_center() + Vector2(8, 8)
+	level.pad.load = 40.0
+	level.pad.drop_load(spot)
+	assert_bool(level.pad.packed[level.pad.patch_at(spot)]).is_false()
 
 
 func test_raking_packed_gravel_loosens_it() -> void:

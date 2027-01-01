@@ -246,7 +246,7 @@ func test() -> bool:
 	_was_finished = step == Step.PASSED
 	_order.clear()
 	fault = Fault.NONE
-	if nails.good_nails(0) < JOIST_NAILS - 1:
+	if nails.good_nails(0) < JOIST_NAILS:
 		fault = Fault.LOOSE
 	elif _widest_bay() > WIDEST:
 		fault = Fault.BOUNCES
@@ -395,10 +395,14 @@ func _standing() -> Array[float]:
 	return found
 
 
-## The widest distance between two joists that stand side by side, middle to middle.
+## The widest distance between two joists that stand side by side, middle to middle. A sheet
+## that hangs past the last joist bends like one across twice that distance.
 func _widest_bay() -> float:
-	var widest := 0.0
 	var standing := _standing()
+	if standing.is_empty():
+		return plan.width
+	var xs := plan.joist_xs()
+	var widest := maxf(standing[0] - xs[0], xs[-1] - standing[-1]) * 2.0
 	for index in standing.size() - 1:
 		widest = maxf(widest, standing[index + 1] - standing[index])
 	return widest

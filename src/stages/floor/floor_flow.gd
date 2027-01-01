@@ -21,6 +21,10 @@ func _init(plan: FloorPlan) -> void:
 ## Show the weight of someone standing here, in inches, on these joists.
 func show_weight(at: Vector2, joists: Array[float]) -> void:
 	_used = 0
+	if joists.is_empty():
+		for line in _lines:
+			line.visible = false
+		return
 	var left := -INF
 	var right := INF
 	for x in joists:

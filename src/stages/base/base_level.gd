@@ -13,8 +13,11 @@ enum Fault { NONE, SETTLED, TILTED, ROCKS }
 
 const TOOLS: Array[StringName] = [&"rake", &"tamper", &"level", &"skid", &"pull"]
 const SKIDS := 3
-## Out of level by more than this over eight feet, and a door swings by itself.
-const LEVEL_ENOUGH := 0.75
+## The level's bubble is between its lines up to this far out, over eight feet.
+const LEVEL_ENOUGH := 0.6
+## Out by more than this either way, and a door swings by itself. It is looser than the level,
+## so gravel that reads level both ways never fails for being tilted.
+const SWINGS_AT := 1.0
 ## A skid with a dip under it deeper than this rocks.
 const FLAT_ENOUGH := 0.8
 const MOST_UNDO := 20
@@ -44,6 +47,8 @@ var tilt := Vector2.ZERO
 var _history: Array[Dictionary] = []
 var _before_test: Dictionary
 var _last_rake := Vector2.INF
+## True until this stroke moves, because a tap with the rake changes nothing.
+var _is_new_stroke := false
 
 
 func _init(floor_plan := FloorPlan.new(), number := 7) -> void:
@@ -74,18 +79,21 @@ func can_test() -> bool:
 	return step == Step.BUILD and skids_set() == SKIDS
 
 
-## Start a stroke of the rake, and remember the gravel as it was.
+## Start a stroke of the rake.
 func start_rake(at: Vector2) -> bool:
 	if not can_use(&"rake"):
 		return false
-	_remember()
 	_last_rake = at
+	_is_new_stroke = true
 	return true
 
 
 func move_rake(at: Vector2) -> void:
 	if _last_rake == Vector2.INF or at.distance_to(_last_rake) < 1.0:
 		return
+	if _is_new_stroke:
+		_is_new_stroke = false
+		_remember()
 	pad.rake(_last_rake, at)
 	_last_rake = at
 	has_raked = true
@@ -167,13 +175,13 @@ func test() -> bool:
 	if not can_test():
 		return false
 	_before_test = _snapshot()
-	var was_tilted := _tilt().length() > LEVEL_ENOUGH
+	var was_tilted := _is_tilted(_tilt())
 	var chance := RandomNumberGenerator.new()
 	chance.seed = 11
 	pad.settle(chance)
 	tilt = _tilt()
 	fault = Fault.NONE
-	if tilt.length() > LEVEL_ENOUGH:
+	if _is_tilted(tilt):
 		fault = Fault.TILTED if was_tilted else Fault.SETTLED
 	elif _worst_dip() > FLAT_ENOUGH:
 		fault = Fault.SETTLED if pad.patches_packed() < pad.packed.size() else Fault.ROCKS
@@ -201,6 +209,11 @@ func rewind() -> bool:
 		_restore(_before_test)
 		# The gravel cannot be reached with the skids on it.
 		skids.fill(false)
+		_history = _history.filter(
+			func(entry: Dictionary) -> bool: return not entry.skids.has(true)
+		)
+		# Setting the first skid is undone already.
+		_history.pop_back()
 		step = Step.BUILD
 		fault = Fault.NONE
 		tilt = Vector2.ZERO
@@ -214,6 +227,10 @@ func rewind() -> bool:
 ## What later stages may want to know, as plain values.
 func facts() -> Dictionary:
 	return {"out_of_level": snappedf(tilt.length(), 0.01), "packed": pad.patches_packed()}
+
+
+static func _is_tilted(slope: Vector2) -> bool:
+	return maxf(absf(slope.x), absf(slope.y)) > SWINGS_AT
 
 
 ## The slope of the best flat fit through the gravel under the skids, over eight feet.

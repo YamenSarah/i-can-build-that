@@ -50,6 +50,8 @@ func press(at: Vector2) -> void:
 
 
 func wants_stroke(at: Vector2) -> bool:
+	if not tool in level.tools():
+		return false
 	match tool:
 		&"caulk_gun":
 			var spot := view.point_at(camera, at, FloorPlan.JOIST_TOP)

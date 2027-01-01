@@ -39,6 +39,9 @@ var joists: Array[float]
 var screws: Array[Screw] = []
 var driving: Screw
 
+## Each screw driven, in order, with how deep it was before.
+var _drives: Array[Array] = []
+
 
 func _init(floor_sheet: Rect2, joist_xs: Array[float]) -> void:
 	sheet = floor_sheet
@@ -51,6 +54,7 @@ func start(at: Vector2) -> bool:
 	for screw in screws:
 		if screw.at.distance_to(at) < SAME and screw.result() == Result.PROUD:
 			driving = screw
+			_drives.append([screw, screw.depth])
 			return true
 	driving = Screw.new()
 	driving.at = at
@@ -58,6 +62,7 @@ func start(at: Vector2) -> bool:
 		if absf(joists[index] - at.x) <= BITES:
 			driving.joint = index
 	screws.append(driving)
+	_drives.append([driving, 0.0])
 	return true
 
 
@@ -74,21 +79,29 @@ func let_go() -> Result:
 	return result
 
 
+## Take back the last drive, which may have been a second go at an older screw.
 func undo() -> bool:
 	driving = null
-	if screws.is_empty():
+	if _drives.is_empty():
 		return false
-	screws.pop_back()
+	var last: Array = _drives.pop_back()
+	var screw: Screw = last[0]
+	screw.depth = last[1]
+	if screw.depth == 0.0:
+		screws.erase(screw)
 	return true
 
 
-## The joist with the most good screws, or -1.
+## The joist with the best spread of good screws, or -1.
 func best_joist() -> int:
 	var best := -1
+	var least := INF
 	for index in joists.size():
-		var count := pattern(index).size()
-		if count > 0 and (best < 0 or count > pattern(best).size()):
+		var found := pattern(index)
+		var gap := widest_gap(found, sheet.size.y)
+		if not found.is_empty() and gap < least:
 			best = index
+			least = gap
 	return best
 
 
