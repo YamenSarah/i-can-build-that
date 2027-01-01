@@ -44,6 +44,8 @@ var painted := false
 ## Paint on the finished floor: x from the left wall, y from the back wall.
 var drips: Array[Vector2] = []
 var trimmed: Array[StringName] = []
+## The last piece of furniture did not fit where it was put.
+var refused := false
 
 var _rolled := 0.0
 
@@ -59,12 +61,11 @@ func tools() -> Array[Tool]:
 	return [Tool.FILLER, Tool.ROLLER, Tool.FLOOR]
 
 
-func choose_color(name: StringName) -> bool:
-	if phase != Phase.WORK or not COLORS.has(name):
-		return false
-	color = name
-	changed.emit()
-	return true
+func next_color() -> void:
+	if phase == Phase.WORK:
+		var names := COLORS.keys()
+		color = names[(names.find(color) + 1) % names.size()]
+		changed.emit()
 
 
 func roll(from: Vector2, to: Vector2) -> bool:
@@ -149,6 +150,7 @@ func place(item: Furnishing.Item, at: Vector2) -> bool:
 	if phase != Phase.FURNISH:
 		return false
 	var placed := furnishing.place(item, at) == Furnishing.Refusal.NONE
+	refused = not placed
 	_after(Happening.PLACED if placed else Happening.REFUSED)
 	return placed
 

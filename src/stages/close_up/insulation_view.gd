@@ -67,7 +67,7 @@ func _draw_bay(index: int) -> void:
 	var batt := _level.shell.batts[index]
 	if not batt.filled:
 		if _level.phase == CloseUpLevel.Phase.INSULATE or index in _level.opened:
-			node.add_child(RoomView.box(hole.grow(-0.4), -DEEP + 0.2, DEEP - 0.4, false))
+			node.add_child(_outline(hole.grow(-0.5)))
 		return
 	match batt.fit():
 		Batt.Fit.SQUASHED:
@@ -96,6 +96,24 @@ func _draw_bay(index: int) -> void:
 						hole.position.x, RoomPlan.CABLE_HEIGHT - 0.25, hole.size.x, 0.5
 					)
 					node.add_child(RoomView.painted(slit, -0.3, 0.15, PINK.darkened(0.45)))
+
+
+## The strip on the plan, as chalk lines, so the cable behind it still shows.
+func _outline(rect: Rect2) -> MultiMeshInstance3D:
+	var points := PackedVector3Array()
+	var ends := Vector2(rect.end.x, rect.position.y)
+	var starts := Vector2(rect.position.x, rect.end.y)
+	for pair: Array in [
+		[rect.position, ends],
+		[ends, rect.end],
+		[rect.end, starts],
+		[starts, rect.position],
+		[rect.position, rect.end],
+		[ends, starts],
+	]:
+		for at: Vector2 in pair:
+			points.append(Vector3(at.x, at.y, -1.2) * INCH)
+	return Blueprint.lines(points, 0.005)
 
 
 ## A strip from the top of the bay down to this height.

@@ -82,13 +82,13 @@ func split(bay: int) -> bool:
 	return true
 
 
-func can_call_crew() -> bool:
+func _can_call_crew() -> bool:
 	return phase == Phase.INSULATE and not crew_done and _sample_plain >= 0 and _sample_cable >= 0
 
 
 ## The crew fills the empty bays by copying the player's last plain bay and last cable bay.
 func _call_crew() -> bool:
-	if not can_call_crew():
+	if not _can_call_crew():
 		return false
 	for batt in shell.batts:
 		if not batt.filled:
@@ -203,10 +203,19 @@ func troubles() -> int:
 	)
 
 
+## True when the player changed something since last January.
+func needs_new_test() -> bool:
+	var cut_in := func(fault: OfficeFault) -> bool: return fault.opened
+	return (
+		phase == Phase.WINTER
+		and (not opened.is_empty() or temperature != shell.warmth() or office.faults.any(cut_in))
+	)
+
+
 func can_move_on() -> bool:
 	match phase:
 		Phase.INSULATE:
-			return can_call_crew() or crew_done
+			return _can_call_crew() or crew_done
 		Phase.PANEL:
 			return screws.ready_for_crew() and not screws.is_driving()
 		Phase.DONE:
@@ -235,12 +244,7 @@ func move_on() -> bool:
 			_after(Happening.WINTER)
 			return true
 		Phase.WINTER:
-			var cut_in := func(fault: OfficeFault) -> bool: return fault.opened
-			if (
-				opened.is_empty()
-				and temperature == shell.warmth()
-				and not office.faults.any(cut_in)
-			):
+			if not needs_new_test():
 				phase = Phase.DONE
 				_after(Happening.PASSED)
 				return true

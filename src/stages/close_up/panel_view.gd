@@ -4,8 +4,8 @@ extends Node3D
 ## gauge while driving, frost, stains and patches. Sits in the room.
 
 const INCH := Blueprint.INCH
-const BOARD := Color("dfe2df")
-const MUD := Color("f5f4ee")
+const BOARD := Color("a3aaab")
+const MUD := Color("b9bdb9")
 const PENCIL := Color("5d6a78")
 const THICK := RoomPlan.PANEL_THICK
 const FROST := Color(0.90, 0.97, 1.0, 0.96)

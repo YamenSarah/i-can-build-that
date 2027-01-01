@@ -96,6 +96,7 @@ static func blotch(rect: Rect2, depth: float, color: Color, ring := 0.0) -> Mesh
 	material.set_shader_parameter(&"size", quad.size)
 	material.set_shader_parameter(&"seed", fposmod(middle.x * 0.7 + middle.y * 0.3, 20.0))
 	material.set_shader_parameter(&"ring", ring)
+	material.set_shader_parameter(&"roundness", float(rect.size.x < 6.0))
 	node.material_override = material
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	return node

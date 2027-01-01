@@ -10,6 +10,8 @@ const REACH := 16.0
 const STREAKS_PER_POINT := 2
 
 var show_air := true
+## The wall panels cover the sealant.
+var show_sealant := true
 
 var _gaps: Array[AirGap] = []
 var _beads := Node3D.new()
@@ -49,6 +51,8 @@ func sync() -> void:
 		var place := RoomView.place_of(surface)
 		for index in gap.points.size():
 			var at := gap.points[index]
+			if gap.sealed[index] and not show_sealant:
+				continue
 			if gap.sealed[index]:
 				_bead(place, at, gap.id == &"outlet")
 			else:
