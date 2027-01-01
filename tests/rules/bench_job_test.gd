@@ -54,8 +54,7 @@ func test_pulling_the_shelf_changes_nothing() -> void:
 
 
 func test_pulling_what_carries_weight_drops_it_and_rewind_finishes(
-	id: StringName,
-	test_parameters := [[BenchJob.TOP], [BenchJob.LEFT_LEGS], [BenchJob.RIGHT_LEGS]]
+	id: StringName, test_parameters := [[BenchJob.TOP], [BenchJob.LEFT_LEGS], [BenchJob.RIGHT_LEGS]]
 ) -> void:
 	_reach_pulling()
 	job.pull(BenchJob.SHELF)

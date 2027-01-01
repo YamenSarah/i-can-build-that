@@ -2,6 +2,9 @@ class_name MainMenu
 extends Node3D
 ## The first screen. The office behind the buttons is as real as the player has built it.
 
+## The main button: go on with the office, from this stage.
+signal start_chosen(id: StringName)
+## A stage picked from the list.
 signal stage_chosen(id: StringName)
 signal practice_chosen
 signal sound_toggled(on: bool)
@@ -16,10 +19,9 @@ const NARROW := 930.0
 const SWAY := 0.05
 const LOOK_AT := Vector3(0.0, 1.05, -1.07)
 const TITLE := "I Can\nBuild That"
-const PITCH := "Build a backyard office from bare ground to the finished room, and find out what every piece is for."
-const TEACHING_NOTE := (
-	"Simplified US wood framing with teaching numbers. For a real project, "
-	+ "check your local code and permits."
+const PITCH := (
+	"Build a backyard office from bare ground to the finished room, "
+	+ "and find out what every piece is for."
 )
 
 var page := Page.HOME
@@ -45,9 +47,9 @@ var _page_title: Label
 var _home := VBoxContainer.new()
 var _stages := VBoxContainer.new()
 var _settings := VBoxContainer.new()
-var _title := Label.new()
+var _title := UiKit.label(TITLE, 66, UiKit.CHALK, true)
 var _pitch: Label
-var _progress := Label.new()
+var _progress := UiKit.label("", 22, UiKit.CHALK, true)
 var _sheet := PanelContainer.new()
 var _stage_title: Label
 var _stage_line: Label
@@ -64,9 +66,7 @@ func _init(state: BuildState, sound_on := true) -> void:
 
 
 func _ready() -> void:
-	var ground := SiteView.new()
-	ground.office.visible = false
-	add_child(ground)
+	add_child(SiteView.new())
 	add_child(office)
 	add_child(camera)
 	camera.yaw = deg_to_rad(-34.0)
@@ -112,13 +112,8 @@ func show_page(new_page: Page) -> void:
 
 ## The first stage that is not built yet and can be played, or the last one that can.
 func suggested() -> StageInfo:
-	var found: StageInfo
-	for stage in StageList.all():
-		if stage.is_ready():
-			found = stage
-			if not _state.is_done(stage.id):
-				return stage
-	return found
+	var ready := StageList.all().filter(func(stage: StageInfo) -> bool: return stage.is_ready())
+	return _state.next_stage() if not _is_finished() else ready.back()
 
 
 ## Show the office the way this stage finds it, with the stage's own work lit up.
@@ -150,14 +145,14 @@ func _done_numbers() -> Array[int]:
 
 
 func _is_finished() -> bool:
-	return suggested() == null or _state.is_done(suggested().id)
+	return _state.next_stage() == null
 
 
 func _start() -> void:
 	if _is_finished():
 		show_page(Page.STAGES)
 	else:
-		stage_chosen.emit(suggested().id)
+		start_chosen.emit(suggested().id)
 
 
 func _build_screen() -> void:
@@ -166,8 +161,6 @@ func _build_screen() -> void:
 	_edges.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_edges.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	layer.add_child(_edges)
-	_letter(_title, 66, UiKit.CHALK)
-	_title.text = TITLE
 	_title.add_theme_constant_override("line_spacing", -14)
 	_edges.add_child(_title)
 	_edges.add_child(_panel)
@@ -193,7 +186,6 @@ func _build_screen() -> void:
 
 func _build_home() -> void:
 	_pitch = _words(_home, PITCH, 19)
-	_letter(_progress, 22, UiKit.CHALK)
 	_home.add_child(_progress)
 	var built := _done_numbers().size()
 	_progress.text = "%d of %d stages built" % [built, StageList.all().size()]
@@ -217,7 +209,9 @@ func _build_stages() -> void:
 	_list.add_theme_constant_override("separation", 6)
 	_stages.add_child(_list_scroll)
 	for stage in StageList.all():
-		var button := _button(_list, "%d.  %s" % [stage.number, stage.title], UiKit.DEEP, Callable(), true)
+		var button := _button(
+			_list, "%d.  %s" % [stage.number, stage.title], UiKit.DEEP, Callable(), true
+		)
 		button.pressed.connect(choose.bind(stage))
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.custom_minimum_size.y = 54
@@ -227,9 +221,7 @@ func _build_stages() -> void:
 		stage_buttons[stage.id] = button
 	_stage_title = _heading(_stages, "")
 	_stage_line = _words(_stages, "", 18)
-	build_button = _button(
-		_stages, "", UiKit.ORANGE, func() -> void: stage_chosen.emit(_chosen.id)
-	)
+	build_button = _button(_stages, "", UiKit.ORANGE, func() -> void: stage_chosen.emit(_chosen.id))
 
 
 func _status(stage: StageInfo) -> String:
@@ -245,7 +237,7 @@ func _build_settings() -> void:
 		_settings, "Play the practice bench", UiKit.DEEP, practice_chosen.emit
 	)
 	start_over_button = _button(_settings, "", UiKit.DEEP, _start_over)
-	_words(_settings, TEACHING_NOTE, 15)
+	_words(_settings, Hud.DISCLAIMER, 15)
 
 
 func _toggle_sound() -> void:
@@ -269,22 +261,25 @@ func _start_over() -> void:
 func _ask_start_over(asking: bool) -> void:
 	_really_start_over = asking
 	start_over_button.text = "Erase my office? Tap again" if asking else "Start over"
-	start_over_button.visible = not _state.to_dict().is_empty() and not _done_numbers().is_empty()
+	start_over_button.visible = not _done_numbers().is_empty()
 
 
 ## The title block in the corner, the way every sheet of a real plan has one.
 func _build_sheet() -> void:
 	_sheet.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_sheet.add_theme_stylebox_override("panel", UiKit.box(Color(UiKit.DEEP, 0.6), Color(UiKit.CHALK, 0.7)))
+	_sheet.add_theme_stylebox_override(
+		"panel", UiKit.box(Color(UiKit.DEEP, 0.6), Color(UiKit.CHALK, 0.7))
+	)
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 18)
 	_sheet.add_child(grid)
-	var next := "All built" if _is_finished() else suggested().title
+	var next := suggested().title
+	if _is_finished():
+		next = "All built" if _done_numbers().size() == StageList.STAGES.size() else "Coming soon"
 	for row: Array in [["Project", "Backyard office"], ["Size", "8 ft x 7 ft"], ["Next", next]]:
 		for index in 2:
-			var label := Label.new()
-			_letter(label, 19, Color(UiKit.CHALK, 1.0 if index == 1 else 0.7))
+			var label := UiKit.label("", 19, Color(UiKit.CHALK, 1.0 if index == 1 else 0.7), true)
 			label.text = row[index]
 			grid.add_child(label)
 	_sheet.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -292,27 +287,15 @@ func _build_sheet() -> void:
 	_edges.add_child(_sheet)
 
 
-func _letter(label: Label, size: int, color: Color) -> void:
-	label.add_theme_font_override("font", Blueprint.LETTERING)
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", color)
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-
-
 func _heading(column: Node, text: String) -> Label:
-	var label := Label.new()
-	label.text = text
-	_letter(label, 28, UiKit.CHALK)
+	var label := UiKit.label(text, 28, UiKit.CHALK, true)
 	column.add_child(label)
 	return label
 
 
 func _words(column: Node, text: String, size: int) -> Label:
-	var label := Label.new()
-	label.text = text
+	var label := UiKit.label(text, size)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.add_theme_font_size_override("font_size", size)
-	label.add_theme_color_override("font_color", UiKit.CHALK)
 	column.add_child(label)
 	return label
 
@@ -337,16 +320,21 @@ func _fit_screen() -> void:
 	var screen := get_viewport().get_visible_rect().size
 	var narrow := screen.x < NARROW and screen.y > screen.x
 	var open := page != Page.HOME
-	for side: String in ["left", "right", "top", "bottom"]:
-		_edges.add_theme_constant_override("margin_" + side, 16 if narrow or open else 36)
+	var margins := UiKit.safe_margins(get_viewport(), Vector2.ONE * (16 if narrow or open else 36))
+	for side: String in margins:
+		_edges.add_theme_constant_override("margin_" + side, int(margins[side]))
 	_panel.add_theme_stylebox_override(
 		"panel",
 		UiKit.box(Color(UiKit.DEEP, 0.94), Color(UiKit.CHALK, 0.7)) if open else StyleBoxEmpty.new()
 	)
 	_title.visible = not open
 	_title.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_title.size_flags_horizontal = Control.SIZE_SHRINK_CENTER if narrow else Control.SIZE_SHRINK_BEGIN
-	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER if narrow else HORIZONTAL_ALIGNMENT_LEFT
+	_title.size_flags_horizontal = (
+		Control.SIZE_SHRINK_CENTER if narrow else Control.SIZE_SHRINK_BEGIN
+	)
+	_title.horizontal_alignment = (
+		HORIZONTAL_ALIGNMENT_CENTER if narrow else HORIZONTAL_ALIGNMENT_LEFT
+	)
 	_progress.horizontal_alignment = _title.horizontal_alignment
 	_pitch.horizontal_alignment = _title.horizontal_alignment
 	_panel.size_flags_vertical = Control.SIZE_SHRINK_END

@@ -21,29 +21,38 @@ static func read(path := PATH) -> SaveFile:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if not file:
 		return save
-	# Text, because reading anything else from a damaged file reports errors.
-	var found: Variant = JSON.parse_string(file.get_as_text())
-	if not found is Dictionary:
+	var json := JSON.new()
+	if json.parse(file.get_as_text()) != OK or not json.data is Dictionary:
 		return save
+	var found: Dictionary = json.data
 	save.practiced = found.get("practiced") == true
 	save.sound = found.get("sound") != false
-	var stored: Variant = JSON.to_native(found.get("build"))
-	if stored is Dictionary:
-		save.build = stored
+	if found.get("build") is Dictionary:
+		var stored: Variant = JSON.to_native(found.build)
+		if stored is Dictionary:
+			save.build = stored
 	return save
 
 
+## Write beside the old file first, and only replace it with a whole one.
 func write() -> void:
-	# Write beside the old file first, so closing the game halfway never loses it.
 	var fresh := _path + ".new"
 	var file := FileAccess.open(fresh, FileAccess.WRITE)
 	if not file:
 		push_warning("Could not save: %s" % error_string(FileAccess.get_open_error()))
 		return
 	var kept := {"practiced": practiced, "sound": sound, "build": JSON.from_native(build)}
-	file.store_string(JSON.stringify(kept))
+	var stored := file.store_string(JSON.stringify(kept))
+	file.flush()
+	stored = stored and file.get_error() == OK
 	file.close()
-	DirAccess.rename_absolute(fresh, _path)
+	if not stored:
+		push_warning("Could not save, so the last save was kept.")
+		DirAccess.remove_absolute(fresh)
+		return
+	var error := DirAccess.rename_absolute(fresh, _path)
+	if error != OK:
+		push_warning("Could not save: %s" % error_string(error))
 
 
 ## Forget the build, but keep the settings.

@@ -180,7 +180,9 @@ func _floor() -> void:
 	for z: float in [3.2, -DEEP - 3.2]:
 		_add(2, Vector3(WIDE + 4.0, 5.0, 1.5), Vector3(0, -3.3, z))
 	for index in 7:
-		_add(2, Vector3(1.5, 5.0, DEEP + 5.0), Vector3(lerpf(-49.2, 49.2, index / 6.0), -3.3, -42.0))
+		_add(
+			2, Vector3(1.5, 5.0, DEEP + 5.0), Vector3(lerpf(-49.2, 49.2, index / 6.0), -3.3, -42.0)
+		)
 
 
 func _walls() -> void:
@@ -221,7 +223,9 @@ func _side_wall(x: float, opening: Rect2) -> void:
 		_add(3, Vector3(3.5, opening.end.y - 1.5, 1.5), Vector3(x, opening.end.y / 2.0 + 0.75, z))
 	var middle := opening.get_center().x
 	var header := BACK - 3.0 - opening.end.y
-	_add(3, Vector3(3.5, header, opening.size.x + 3.0), Vector3(x, BACK - 3.0 - header / 2.0, middle))
+	_add(
+		3, Vector3(3.5, header, opening.size.x + 3.0), Vector3(x, BACK - 3.0 - header / 2.0, middle)
+	)
 	if opening.position.y > 2.0:
 		var sill := opening.position.y
 		_add(3, Vector3(3.5, 1.5, opening.size.x), Vector3(x, sill - 0.75, middle))
@@ -373,7 +377,12 @@ func _power() -> void:
 
 func _close_up() -> void:
 	# Seen through the windows: wallboard inside.
-	_add(8, Vector3(WIDE - 7.5, BACK - 3.0, 0.5), Vector3(0, BACK / 2.0 + 1.0, -DEEP + 2.6), WALLBOARD)
+	_add(
+		8,
+		Vector3(WIDE - 7.5, BACK - 3.0, 0.5),
+		Vector3(0, BACK / 2.0 + 1.0, -DEEP + 2.6),
+		WALLBOARD
+	)
 	for side: float in [-1.0, 1.0]:
 		var hole := SIDE_WINDOW if side < 0.0 else DOOR
 		var x := side * (SIDE_X - 2.3)

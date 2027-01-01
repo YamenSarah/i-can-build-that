@@ -28,7 +28,7 @@ func test_what_is_written_comes_back_with_its_types() -> void:
 
 
 func test_a_missing_or_damaged_file_is_a_fresh_start(
-	text: String, test_parameters := [[""], ["{\"practiced\": tr"], ["[1, 2]"], ["{\"build\": 7}"]]
+	text: String, test_parameters := [[""], ['{"practiced": tr'], ["[1, 2]"], ['{"build": 7}']]
 ) -> void:
 	_store(text)
 	var save := SaveFile.read(PATH)

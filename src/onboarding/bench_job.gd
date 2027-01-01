@@ -30,7 +30,7 @@ const SHELF := &"shelf"
 const PIECES: Array[StringName] = [LEFT_LEGS, RIGHT_LEGS, TOP, SHELF]
 const TOOLBOX_POUNDS := 80.0
 ## How far to turn the view, in radians, before it counts as having looked around.
-const ENOUGH_TURN := 0.5
+const ENOUGH_TURN := 0.35
 
 var step := Step.LOOK
 var built: Array[StringName] = []

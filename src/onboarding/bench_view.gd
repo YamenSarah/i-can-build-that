@@ -19,10 +19,10 @@ const STEEL := Color("c9d0d6")
 const NO_WAY_DOWN := Color(1.0, 0.62, 0.55)
 
 var job: BenchJob
-## Where each piece can be tapped, in this node's space.
-var boxes: Dictionary[StringName, AABB] = {}
 
 var _pieces: Dictionary[StringName, Node3D] = {}
+## Every board on its own, so a tap between the legs reaches what is behind them.
+var _boards: Dictionary[StringName, Array] = {}
 ## How much of each piece is real, from 0 for a drawing to 1.
 var _built: Dictionary[StringName, float] = {}
 var _toolbox := Node3D.new()
@@ -31,6 +31,8 @@ var _weight := Node3D.new()
 var _weight_on := false
 var _was_fallen := false
 var _move: Tween
+## Pieces on their way out, so a quick rewind can stop them.
+var _pulls: Dictionary[StringName, Tween] = {}
 var _time := 0.0
 
 
@@ -63,14 +65,23 @@ func _ready() -> void:
 ## Catch up with the rules: what is built, and whether it all came down.
 func sync() -> void:
 	for id in _pieces:
-		if not id in job.built and job.step >= BenchJob.Step.PULL and _pieces[id].visible:
+		if id in job.built:
+			_put_back(id)
+		elif job.step >= BenchJob.Step.PULL and _pieces[id].visible and not _pulls.has(id):
 			_pull_out(id)
-		elif id in job.built:
-			_pieces[id].visible = true
 	if job.has_fallen() != _was_fallen:
 		_was_fallen = job.has_fallen()
 		_settle(_was_fallen)
 	_draw_weight()
+
+
+## The piece under a tap, out of these, or an empty name.
+func pick(camera: Camera3D, at: Vector2, ids: Array[StringName]) -> StringName:
+	var boxes: Dictionary[StringName, AABB] = {}
+	for id in ids:
+		for index in _boards[id].size():
+			boxes[StringName("%s/%d" % [id, index])] = _boards[id][index]
+	return StringName(String(Picker.pick(camera, at, global_transform, boxes)).get_slice("/", 0))
 
 
 func set_weight_view(on: bool) -> void:
@@ -112,10 +123,10 @@ func _add(id: StringName, size: Vector3, at: Vector3) -> void:
 		_pieces[id] = Node3D.new()
 		_pieces[id].name = String(id)
 		_built[id] = 0.0
+		_boards[id] = []
 		add_child(_pieces[id])
 	_pieces[id].add_child(Blueprint.piece(size, at, false))
-	var box := AABB((at - size / 2.0) * INCH, size * INCH)
-	boxes[id] = boxes[id].merge(box) if boxes.has(id) else box
+	_boards[id].append(AABB((at - size / 2.0) * INCH, size * INCH))
 
 
 func _show_built(id: StringName, amount: float) -> void:
@@ -158,10 +169,20 @@ func _toolbox_home() -> Transform3D:
 func _pull_out(id: StringName) -> void:
 	var piece := _pieces[id]
 	var tween := create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_pulls[id] = tween
 	tween.tween_property(piece, "position:z", 0.6, 0.3)
-	tween.parallel().tween_method(func(amount: float) -> void: _show_built(id, amount), 1.0, 0.0, 0.3)
+	tween.parallel().tween_method(
+		func(amount: float) -> void: _show_built(id, amount), 1.0, 0.0, 0.3
+	)
 	tween.tween_callback(piece.hide)
-	tween.tween_callback(func() -> void: piece.position.z = 0.0)
+
+
+func _put_back(id: StringName) -> void:
+	if _pulls.has(id):
+		_pulls[id].kill()
+		_pulls.erase(id)
+		_pieces[id].position.z = 0.0
+	_pieces[id].visible = true
 
 
 ## Let everything that lost its support fall, or put it all back.
