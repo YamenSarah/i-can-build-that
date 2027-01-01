@@ -83,7 +83,7 @@ func tools() -> Array[StringName]:
 		Step.FILL:
 			return [&"joist", &"foam", &"pull"]
 		Step.GLUE:
-			return [&"glue"]
+			return [&"caulk_gun"]
 		Step.SCREW:
 			return [&"drill"]
 		Step.PASSED:

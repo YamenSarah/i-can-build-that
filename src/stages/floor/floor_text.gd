@@ -7,7 +7,7 @@ const TOOL_NAMES: Dictionary[StringName, String] = {
 	&"hammer": "Hammer",
 	&"foam": "Foam\ninsulation",
 	&"pull": "Pull a piece",
-	&"glue": "Caulk gun",
+	&"caulk_gun": "Caulk gun",
 	&"drill": "Drill driver",
 }
 
