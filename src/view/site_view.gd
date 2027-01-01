@@ -6,12 +6,9 @@ const INCH := LumberMesh.INCH
 const SHEET := preload("res://shaders/sheet.gdshader")
 const GRAIN := preload("res://shaders/paper.gdshader")
 
-var office := OfficeBase.new(96.0, 84.0, 78.0)
-
 
 func _init() -> void:
 	name = "Site"
-	add_child(office)
 	_lay_sheet()
 	_tree(1, Vector3(-190, 0, -230), 4.6)
 	_tree(2, Vector3(120, 0, -290), 5.2)
