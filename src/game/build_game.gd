@@ -65,6 +65,10 @@ func play_stage(new_stage: Stage, from: BuildState = null) -> void:
 	_open(new_stage, from)
 
 
+static func header_for(info: StageInfo) -> String:
+	return "%d/%d  %s" % [info.number, StageList.STAGES.size(), info.title]
+
+
 func play_again() -> void:
 	if _info:
 		play(_info.id, BuildState.from_dict(_before))
@@ -102,7 +106,7 @@ func _open(new_stage: Stage, from: BuildState) -> void:
 	# Without a menu to go to, there is no button for it.
 	hud.set_has_menu(menu_pressed.has_connections())
 	if _info:
-		hud.set_header("%d of %d  %s" % [_info.number, StageList.STAGES.size(), _info.title])
+		hud.set_header(header_for(_info))
 	yard.visible = _info != null
 	hud.yard_button.visible = _info != null
 	if _info:
