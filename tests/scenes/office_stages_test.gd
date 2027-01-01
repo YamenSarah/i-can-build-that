@@ -20,6 +20,9 @@ func _open(id: StringName) -> Stage:
 
 func _wait(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
+	# Timers go off before tweens move. On a slow machine, a tween due by now ends this frame.
+	for frame in 2:
+		await get_tree().process_frame
 
 
 func _button(down: bool, at: Vector2) -> void:

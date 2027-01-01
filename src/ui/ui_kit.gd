@@ -72,3 +72,10 @@ static func safe_margins(viewport: Viewport, least := Vector2(16, 14)) -> Dictio
 		margins.right = maxf(margins.right, (screen.x - safe.end.x) * scale.x)
 		margins.bottom = maxf(margins.bottom, (screen.y - safe.end.y) * scale.y)
 	return margins
+
+
+## Keep a full-screen container inside those margins.
+static func keep_safe(edges: MarginContainer) -> void:
+	var margins := safe_margins(edges.get_viewport())
+	for side: String in margins:
+		edges.add_theme_constant_override("margin_" + side, int(margins[side]))

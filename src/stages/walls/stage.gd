@@ -266,7 +266,10 @@ func _test_in_the_wind() -> void:
 	_look_at_front()
 	if _front.is_laid_down():
 		_front.lay_down(false)
-		await get_tree().create_timer(2.2).timeout
+		# A tween stops with the stage while the player is at the tool chest.
+		var standing := create_tween()
+		standing.tween_interval(2.2)
+		await standing.finished
 	if raising or testing != level or level.phase != WindowWallLevel.Phase.NAIL:
 		return
 	sounds.play(&"wind")

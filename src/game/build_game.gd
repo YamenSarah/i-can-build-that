@@ -11,6 +11,7 @@ var stage: Stage
 var camera := OrbitCamera.new()
 var hud := Hud.new()
 var sounds := SiteSounds.new()
+var yard := Yard.new()
 
 var _info: StageInfo
 var _site := SiteView.new()
@@ -21,9 +22,14 @@ var _before := {}
 
 
 func _ready() -> void:
-	for node: Node in [_site, _built, camera, hud, sounds]:
+	for node: Node in [_site, _built, camera, hud, sounds, yard]:
 		add_child(node)
-	camera.tapped.connect(func(at: Vector2) -> void: _tell(&"tap", [at]))
+	camera.tapped.connect(_on_tapped)
+	yard.sounds = sounds
+	hud.yard_pressed.connect(open_yard)
+	yard.opened.connect(_wait_for_yard.bind(true))
+	yard.closed.connect(_wait_for_yard.bind(false))
+	yard.tool_taken.connect(func(id: StringName) -> void: hud.choose(id))
 	camera.pressed.connect(func(at: Vector2) -> void: _tell(&"press", [at]))
 	camera.wants_stroke = _wants_stroke
 	camera.stroke_started.connect(func(at: Vector2) -> void: _tell(&"stroke_started", [at]))
@@ -59,15 +65,40 @@ func play_stage(new_stage: Stage, from: BuildState = null) -> void:
 	_open(new_stage, from)
 
 
+static func header_for(info: StageInfo) -> String:
+	return "%d/%d  %s" % [info.number, StageList.STAGES.size(), info.title]
+
+
 func play_again() -> void:
 	if _info:
 		play(_info.id, BuildState.from_dict(_before))
+
+
+## Swing over to the tools and materials while the stage waits.
+func open_yard() -> void:
+	if stage and _info and not hud.card.visible:
+		yard.open(camera, hud.usable_tools())
+
+
+func _wait_for_yard(waiting: bool) -> void:
+	hud.visible = not waiting
+	camera.set_process_unhandled_input(not waiting)
+	if stage:
+		stage.process_mode = Node.PROCESS_MODE_DISABLED if waiting else Node.PROCESS_MODE_INHERIT
+
+
+func _on_tapped(at: Vector2) -> void:
+	if yard.is_tapped(camera, at):
+		open_yard()
+	else:
+		_tell(&"tap", [at])
 
 
 func _open(new_stage: Stage, from: BuildState) -> void:
 	if from:
 		state = from
 	_before = state.to_dict()
+	yard.close()
 	_close()
 	_show_built()
 	hud.clear()
@@ -75,7 +106,11 @@ func _open(new_stage: Stage, from: BuildState) -> void:
 	# Without a menu to go to, there is no button for it.
 	hud.set_has_menu(menu_pressed.has_connections())
 	if _info:
-		hud.set_header("%d of %d  %s" % [_info.number, StageList.STAGES.size(), _info.title])
+		hud.set_header(header_for(_info))
+	yard.visible = _info != null
+	hud.yard_button.visible = _info != null
+	if _info:
+		yard.set_up(_info)
 	camera.held_still = false
 	stage = new_stage
 	stage.state = state

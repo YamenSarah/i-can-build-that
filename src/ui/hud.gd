@@ -11,6 +11,7 @@ signal next_pressed
 signal sound_toggled(on: bool)
 signal menu_pressed
 signal shortcut_pressed
+signal yard_pressed
 
 const DISCLAIMER := (
 	"Simplified US wood framing with teaching numbers. For a real project, "
@@ -31,12 +32,13 @@ var main_button: Button
 var rewind_button: Button
 var flow_button: Button
 var notebook_button: Button
+var yard_button: Button
 var next_button: Button
 var shortcut_button: Button
 var sound_button: Button
 var message := Label.new()
 var goals := Label.new()
-var header := UiKit.label("", 22, UiKit.CHALK, true)
+var header := UiKit.label("", 20, UiKit.CHALK, true)
 var notebook := PanelContainer.new()
 var card := StageCard.new()
 ## What the player learned in earlier stages, as [title, text] pairs.
@@ -85,7 +87,7 @@ func _fit_screen() -> void:
 	window.content_scale_factor = scale_for(Vector2(window.size), density)
 	# Drawing the 3D scene at 3 pixels per point costs a lot and looks no better.
 	window.scaling_3d_scale = minf(1.0, 2.0 / density)
-	_fit_safe_area()
+	UiKit.keep_safe(_edges)
 	var width := _screen_width()
 	var narrow := width < NARROW
 	message.custom_minimum_size.x = minf(
@@ -119,13 +121,6 @@ func _stack() -> void:
 		box.add_theme_constant_override("margin_top", top)
 	var bottom := int(_tray.size.y) + GAP if narrow and _tray.visible else 0
 	_over_tray.add_theme_constant_override("margin_bottom", bottom)
-
-
-## Keep clear of the notch and the home bar on phones.
-func _fit_safe_area() -> void:
-	var margins := UiKit.safe_margins(get_viewport())
-	for side: String in margins:
-		_edges.add_theme_constant_override("margin_" + side, int(margins[side]))
 
 
 func _place(control: Control, across: Control.SizeFlags, down: Control.SizeFlags) -> void:
@@ -173,6 +168,9 @@ func _build_side() -> void:
 	notebook_button.toggled.connect(func(on: bool) -> void: notebook.visible = on)
 	right.add_child(flow_button)
 	right.add_child(notebook_button)
+	yard_button = UiKit.button("Tools", UiKit.DEEP)
+	yard_button.pressed.connect(yard_pressed.emit)
+	right.add_child(yard_button)
 	_place_under_message(right, Control.SIZE_SHRINK_END)
 
 	_goals_panel = PanelContainer.new()
@@ -249,6 +247,15 @@ func _build_notebook() -> void:
 	_place(notebook, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_CENTER)
 
 
+## The tools this stage would let the player choose right now.
+func usable_tools() -> Array[StringName]:
+	var found: Array[StringName] = []
+	for id in tool_buttons:
+		if not tool_buttons[id].disabled:
+			found.append(id)
+	return found
+
+
 ## Start a stage with nothing on screen.
 func clear() -> void:
 	set_header("")
@@ -312,14 +319,16 @@ func set_tools(choices: Array[ToolChoice], chosen: StringName) -> void:
 func _tool_button(id: StringName) -> Button:
 	var button := UiKit.button("", UiKit.DEEP, true)
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	button.pressed.connect(
-		func() -> void:
-			for other in tool_buttons:
-				tool_buttons[other].set_pressed_no_signal(other == id)
-			tool_chosen.emit(id)
-	)
+	button.pressed.connect(choose.bind(id))
 	_tray.add_child(button)
 	return button
+
+
+## Pick a tool, as if its button was pressed.
+func choose(id: StringName) -> void:
+	for other in tool_buttons:
+		tool_buttons[other].set_pressed_no_signal(other == id)
+	tool_chosen.emit(id)
 
 
 ## The one orange button: a test, or whatever matters most right now.

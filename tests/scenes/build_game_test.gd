@@ -144,6 +144,30 @@ func test_finishing_hands_on_facts_and_shows_the_card() -> void:
 	assert_bool(game.state.is_done(&"walls")).is_false()
 
 
+func test_every_stage_name_stays_clear_of_the_message(
+	width: int, height: int, test_parameters := [[390, 664], [667, 331], [1280, 720]]
+) -> void:
+	var window := get_window()
+	var old_size := window.size
+	window.size = Vector2i(width, height)
+	game.hud.set_message(
+		"A message long enough to fill the panel from one side to the other. ".repeat(2)
+	)
+	for info in StageList.all():
+		game.hud.set_header(BuildGame.header_for(info))
+		for frame in 3:
+			await await_idle_frame()
+		var box := (game.hud.header.get_parent().get_parent() as Control).get_global_rect()
+		var message := (game.hud.message.get_parent() as Control).get_global_rect()
+		(
+			assert_bool(box.intersects(message))
+			. override_failure_message("%s runs under the message" % info.title)
+			. is_false()
+		)
+	window.size = old_size
+	await await_idle_frame()
+
+
 func test_the_card_fits_a_phone(
 	width: int, height: int, test_parameters := [[390, 664], [667, 331], [1280, 720]]
 ) -> void:
