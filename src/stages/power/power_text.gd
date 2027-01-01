@@ -199,7 +199,7 @@ static func _light(job: PowerJob) -> String:
 	if light.missing.is_empty():
 		if not light.switch_on:
 			return "The crew ran the ceiling light. The switch is open, so the loop has a gap. Close it."
-		return "Power goes out on black, through the light, and back on white. Tap a wire to take it out."
+		return "The loop is whole. Tap a wire to take it out. The game cuts the power first, as you always should."
 	if light.is_lit():
 		return "The light doesn't need the bare wire. It's there for the day something breaks."
 	if light.switch_on:
