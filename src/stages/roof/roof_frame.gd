@@ -143,3 +143,65 @@ func _new_clip(joint: int) -> MeshInstance3D:
 	node.visible = false
 	add_child(node)
 	return node
+
+
+## Put a rafter back on the wall, whole.
+func reset(index: int) -> void:
+	for piece in rafters[index].get_children():
+		piece.queue_free()
+	rafters[index].mesh = RafterShape.mesh(_offset, depth)
+	rafters[index].transform = home_of(index)
+
+
+## Let a rafter down onto the walls, and show what its notch makes it do.
+func settle(index: int, fit: RafterJob.Fit, wait := 0.0) -> Tween:
+	var node := rafters[index]
+	var home := home_of(index)
+	var moves := create_tween()
+	moves.tween_interval(maxf(wait, 0.01))
+	moves.tween_property(node, "transform", home, 0.35).set_ease(Tween.EASE_IN).set_trans(
+		Tween.TRANS_QUAD
+	)
+	match fit:
+		RafterJob.Fit.MISSES_WALL:
+			# It slides down its own slope.
+			var gone := home.translated(home.basis * Vector3(0, 0, -0.9) + Vector3(0, -0.35, 0))
+			moves.tween_interval(0.25)
+			moves.tween_property(node, "transform", gone, 0.7).set_ease(Tween.EASE_IN).set_trans(
+				Tween.TRANS_CUBIC
+			)
+		RafterJob.Fit.PERCHED:
+			var rolled := home * Transform3D(Basis(Vector3.BACK, 1.45), Vector3(0.07, -0.06, 0))
+			moves.tween_interval(0.25)
+			moves.tween_property(node, "transform", rolled, 0.45).set_trans(Tween.TRANS_BOUNCE)
+		RafterJob.Fit.CRACKS:
+			moves.tween_interval(0.35)
+			moves.tween_callback(_split.bind(index))
+	return moves
+
+
+## Break a rafter in two at its front notch, and let the overhang hang.
+func _split(index: int) -> void:
+	var node := rafters[index]
+	var spot := RafterShape.true_spot() + _offset
+	var tall := RafterJob.TALL
+	var whole := RafterShape.outline(_offset, depth)
+	# The outline runs along the bottom: front tip, the notch's three corners, then the rest.
+	var front := PackedVector2Array([whole[0], whole[1], whole[2], Vector2(spot + 1.5, tall)])
+	front.append(Vector2(0, tall))
+	var rest := PackedVector2Array([whole[2]])
+	rest.append_array(whole.slice(3, whole.size() - 1))
+	rest.append(Vector2(spot + 1.5, tall))
+	node.mesh = RafterShape.piece(rest)
+	var hinge := RafterShape.local(spot + 1.5, tall)
+	var turning := Node3D.new()
+	turning.position = hinge
+	var tip := MeshInstance3D.new()
+	tip.mesh = RafterShape.piece(front)
+	tip.material_override = node.material_override
+	tip.position = -hinge
+	turning.add_child(tip)
+	node.add_child(turning)
+	create_tween().set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT).tween_property(
+		turning, "rotation:x", 0.55, 0.6
+	)
