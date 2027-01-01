@@ -134,3 +134,11 @@ func test_zooming_keeps_the_close_up_close() -> void:
 	stage.camera.zoom(0.92)
 	stage.camera.zoom(1.08)
 	assert_float(stage.camera.distance).is_less(0.6)
+
+
+func test_every_stud_can_be_drilled_through_the_middle() -> void:
+	for stud in StudRun.STUDS:
+		_drill(StudRun.DEPTH / 2.0)
+		await _settle()
+	assert_bool(stage.job.can_move_on()).is_true()
+	assert_array(stage.job.run.bare_studs()).is_empty()
