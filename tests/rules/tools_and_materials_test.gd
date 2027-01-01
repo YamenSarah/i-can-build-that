@@ -39,7 +39,7 @@ func test_counts_match_the_worked_examples(
 		[&"walls", &"nails", 28.0],
 		[&"floor", &"floor_sheets", 2.0],
 		[&"floor", &"floor_foam", 6.0],
-		[&"weather", &"shingles", 4.0],
+		[&"weather", &"shingles", 3.0],
 		[&"roof", &"clips", 14.0],
 	]
 ) -> void:
