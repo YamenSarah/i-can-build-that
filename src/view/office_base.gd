@@ -1,15 +1,12 @@
 class_name OfficeBase
 extends Node3D
 ## What an office stands on: a gravel pad and skids, still on the plan, and a finished floor.
-## The back wall holds up the far end of the rafters, and is built along with the roof.
 ## The front wall's floor line is zero.
 
 const INCH := LumberMesh.INCH
 
-var _back_wall: Array[MeshInstance3D] = []
 
-
-func _init(width: float, depth: float, back_height: float) -> void:
+func _init(width: float, depth: float) -> void:
 	var middle := -depth / 2.0
 	var half := width / 2.0
 	var floor_size := Vector3(width + 4.0, 0.75, depth + 8.0)
@@ -26,29 +23,11 @@ func _init(width: float, depth: float, back_height: float) -> void:
 		_add(Vector3(5.5, 3.5, depth + 14.0), Vector3(x, -8.0, middle), false)
 	_draw_pad(Vector2(width + 40.0, depth + 44.0) / 2.0, middle)
 
-	_back(Vector3(width, 1.5, 3.5), Vector3(0, 0.75, -depth))
-	_back(Vector3(width, 3.0, 3.5), Vector3(0, back_height - 1.5, -depth))
-	var studs := int(width / 16.0)
-	for index in studs + 1:
-		var x := lerpf(-half + 0.75, half - 0.75, float(index) / studs)
-		var height := back_height - 4.5
-		_back(Vector3(1.5, height, 3.5), Vector3(x, height / 2.0 + 1.5, -depth))
-
-
-## Turn the back wall from a drawing, at 0, into lumber, at 1.
-func show_back_wall(amount: float) -> void:
-	for node in _back_wall:
-		Blueprint.show_built(node, amount)
-
 
 func _add(size: Vector3, at: Vector3, built := true) -> MeshInstance3D:
 	var node := Blueprint.piece(size, at, built)
 	add_child(node)
 	return node
-
-
-func _back(size: Vector3, at: Vector3) -> void:
-	_back_wall.append(_add(size, at, false))
 
 
 ## The outline of the gravel, marked on the ground.
