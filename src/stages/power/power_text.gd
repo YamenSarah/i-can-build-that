@@ -96,7 +96,7 @@ static func goals(job: PowerJob) -> String:
 			return "Breaker: %s" % ("on" if job.breaker_on else "off")
 		PowerJob.Phase.LIGHT:
 			return (
-				"%s Pull a part that puts the light out\n%s Pull a part it can do without"
+				"%s Put the light out\n%s Find a spare wire"
 				% [_tick(job.goal_broke_loop), _tick(job.goal_spare_part)]
 			)
 	return ""
@@ -152,9 +152,10 @@ static func _drill(job: PowerJob) -> String:
 		return "That's close to the outside, where panel nails come through. Rewind and drill it again."
 	match job.last_drilled:
 		StudRun.Drilled.CENTERED:
-			if job.run.all_drilled():
+			if job.run.all_drilled() and job.run.bare_studs().is_empty():
 				return "A clear path, with solid wood on both sides of it."
-			return "Right through the middle, with wood on both sides to protect the cable."
+			if not job.run.all_drilled():
+				return "Right through the middle, with wood on both sides to protect the cable."
 		StudRun.Drilled.NEAR_ROOM:
 			return "That hole is close to the room side. What happens when someone screws into this stud?"
 	if job.run.all_drilled():

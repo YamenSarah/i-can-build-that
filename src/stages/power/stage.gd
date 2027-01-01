@@ -210,12 +210,12 @@ func _look_at_work(seconds := OrbitCamera.GLIDE) -> void:
 				_look(Vector3(-16, 24, WallWiring.BACK), 20.0, 1.5 * back, 10.0, seconds)
 				return
 			var side := Vector3(WallWiring.stud_x(next_stud()) + 0.75, 18.0, WallWiring.BACK)
-			_look(side, 68.0, 0.42 * back, 8.0, seconds)
+			_look(side, 68.0, 0.42, 8.0, seconds)
 		PowerJob.Phase.CABLE:
 			_look(Vector3(-8, 22, WallWiring.BACK), 24.0, 1.45 * back, 12.0, seconds)
 		PowerJob.Phase.WIRE:
 			var at := WallWiring.outlet_at() + Vector3(0, 0, 5)
-			_look(at, 0.0, 0.32 * back, 4.0, seconds)
+			_look(at, 0.0, 0.36, 4.0, seconds)
 		PowerJob.Phase.LIGHT:
 			_look(Vector3(0, 56, WallWiring.BACK), 0.0, 1.95 * back, 2.0, seconds)
 		PowerJob.Phase.CHECK:

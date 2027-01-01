@@ -4,7 +4,7 @@ extends Node3D
 ## They are house wrap while the work goes on, and painted at the end.
 
 const INCH := LumberMesh.INCH
-const WRAP := Color("b9c7cf")
+const WRAP := Color("9fb0ba")
 const SIDING := Color("7f9c92")
 const TRIM := Color("f1efe6")
 ## Inches from the middle of a wall to its outside face, past the studs and the panels.
