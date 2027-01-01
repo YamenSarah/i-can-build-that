@@ -156,8 +156,9 @@ void fragment() {
 		// Weight view turns the wood back into a drawing, so the weight inside it shows.
 		ALBEDO = vec3(0.0);
 		SPECULAR = 0.0;
-		EMISSION = mix(vec3(0.42, 0.55, 0.70), chalk, drawn);
-		ALPHA = mix(0.26 + glow_amount * 0.15, 0.6, drawn);
+		vec3 tint = mix(vec3(0.42, 0.55, 0.70), glow, glow_amount * 0.6);
+		EMISSION = mix(mix(tint, chalk, drawn), mark, mark_amount);
+		ALPHA = mix(0.26 + glow_amount * 0.15 + mark_amount * 0.3, 0.6, drawn);
 #endif
 	} else {
 		ALBEDO = vec3(0.0);

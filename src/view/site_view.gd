@@ -16,7 +16,6 @@ func _init() -> void:
 	_tree(1, Vector3(-190, 0, -230), 4.6)
 	_tree(2, Vector3(120, 0, -290), 5.2)
 	_tree(5, Vector3(560, 0, -290), 4.8)
-	_tree(3, Vector3(-290, 0, 60), 4.6)
 	_lights()
 	_paper_grain()
 
