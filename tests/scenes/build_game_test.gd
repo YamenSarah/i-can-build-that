@@ -97,6 +97,31 @@ func test_a_stroke_ends_when_the_window_loses_focus() -> void:
 	assert_array(stage.heard).is_equal(["start", "end"])
 
 
+func test_a_stroke_ends_when_a_second_finger_lands() -> void:
+	_button(true, Vector2(600, 400))
+	var touch := InputEventScreenTouch.new()
+	touch.index = 1
+	touch.pressed = true
+	touch.position = Vector2(300, 300)
+	get_viewport().push_input(touch, true)
+	assert_array(stage.heard).is_equal(["start", "end"])
+
+
+func test_earlier_work_comes_back_after_a_stage_hides_it() -> void:
+	game.play(&"walls", BuildState.new())
+	assert_bool(game.stage.earlier.has_node("floor")).is_true()
+	game.stage.earlier.visible = false
+	game.play_again()
+	assert_bool(game.stage.earlier.visible).is_true()
+
+
+func test_menu_buttons_show_only_when_there_is_a_menu() -> void:
+	assert_bool(game.hud.card.menu_button.visible).is_false()
+	game.menu_pressed.connect(func() -> void: pass)
+	game.play(&"walls", BuildState.new())
+	assert_bool(game.hud.card.menu_button.visible).is_true()
+
+
 func test_choosing_a_tool_tells_the_stage_and_marks_one_button() -> void:
 	var buttons := game.hud.tool_buttons
 	buttons[&"level"].button_pressed = true
