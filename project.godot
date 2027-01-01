@@ -4,7 +4,7 @@ config_version=5
 
 config/name="I Can Build That"
 config/description="A home-building game that shows why each piece is there."
-run/main_scene="res://scenes/window_wall.tscn"
+run/main_scene="res://scenes/build.tscn"
 config/features=PackedStringArray("4.8", "GL Compatibility")
 
 [display]

@@ -2,14 +2,12 @@ extends GdUnitTestSuite
 ## The real scene, driven by simulated mouse and touch input.
 
 const STUD := WallSite.Tool.STUD
-const PULL := WallSite.Tool.PULL
 
-var game: WindowWallGame
+var game: WallsStage
 
 
 func before_test() -> void:
-	game = auto_free(load("res://scenes/window_wall.tscn").instantiate())
-	add_child(game)
+	game = StageSteps.open(self, &"walls") as WallsStage
 	await await_idle_frame()
 
 
@@ -84,16 +82,15 @@ func test_pinching_out_zooms_in() -> void:
 
 
 func test_pull_tool_removes_the_tapped_piece() -> void:
-	game.choose_tool(PULL)
+	game.choose_tool(&"pull")
 	_click(_on_screen(game.wall.part_boxes()[&"cripple_2"]))
 	assert_bool(game.level.site().parts.has(&"cripple_2")).is_false()
 
 
 func test_beams_stay_hidden_until_the_first_failure() -> void:
-	var big := game.hud.tool_buttons[WallSite.Tool.BIG_BEAM]
-	assert_bool(big.visible).is_false()
+	assert_bool(game.hud.tool_buttons.has(&"big_beam")).is_false()
 	game.level.set_roof()
-	assert_bool(big.visible).is_true()
+	assert_bool(game.hud.tool_buttons[&"big_beam"].visible).is_true()
 
 
 func test_the_roof_lands_before_the_wall_sags() -> void:
@@ -108,7 +105,7 @@ func test_buttons_are_big_enough_for_a_finger() -> void:
 	await await_idle_frame()
 	var buttons: Array[Button] = [
 		game.hud.rewind_button,
-		game.hud.weight_button,
+		game.hud.flow_button,
 		game.hud.notebook_button,
 	]
 	buttons.append_array(game.hud.tool_buttons.values())
@@ -199,11 +196,12 @@ func _check_layout(moment: String) -> void:
 	var hud := game.hud
 	var controls: Array[Control] = [
 		hud.message,
+		hud.header,
 		hud.goals,
-		hud.weight_button,
+		hud.flow_button,
 		hud.notebook_button,
 		hud.rewind_button,
-		hud.roof_button,
+		hud.main_button,
 		hud.next_button,
 	]
 	controls.append_array(hud.tool_buttons.values())
@@ -251,7 +249,7 @@ func test_every_neighbor_gets_the_same_change() -> void:
 
 
 func test_weight_view_hides_while_the_inspector_waits() -> void:
-	game.hud.weight_button.button_pressed = true
+	game.hud.flow_button.button_pressed = true
 	LevelSteps.reach_inspector(game.level)
 	await _settle()
 	assert_bool(game.wall.weight.visible).is_false()
@@ -292,7 +290,9 @@ func test_pieces_to_tap_are_in_plain_view(
 
 func _check_in_view(ids: Array[StringName]) -> void:
 	var hud := game.hud
-	var controls: Array[Control] = [hud.message.get_parent(), hud.weight_button, hud.goals]
+	var controls: Array[Control] = [
+		hud.message.get_parent(), hud.flow_button, hud.header, hud.goals
+	]
 	controls.append_array(hud.tool_buttons.values())
 	controls = controls.filter(func(each: Control) -> bool: return each.is_visible_in_tree())
 	for id in ids:
@@ -312,7 +312,7 @@ func test_the_nail_spot_is_in_plain_view_and_the_gun_stays_chosen(
 	var window := get_window()
 	var old_size := window.size
 	window.size = Vector2i(width, height)
-	game.hud.skip_pressed.emit()
+	game.hud.shortcut_pressed.emit()
 	var level := game.level
 	level.nail_or_test()
 	level.nail_or_test()
@@ -324,10 +324,10 @@ func test_the_nail_spot_is_in_plain_view_and_the_gun_stays_chosen(
 		var at := game.camera.unproject_position(game.wall.frame.global_transform * spot)
 		assert_bool(_screen().has_point(at)).is_true()
 		for control: Control in [
-			game.hud.message.get_parent(), game.hud.goals, game.hud.weight_button
+			game.hud.message.get_parent(), game.hud.goals, game.hud.flow_button
 		]:
 			assert_bool(control.get_global_rect().has_point(at)).is_false()
-		game.tap_nail(at)
+		game.press(at)
 	assert_int(level.nails.good_nails(2)).is_equal(2)
 	assert_int(game.tool).is_equal(WallSite.Tool.NAIL_GUN)
 	window.size = old_size
@@ -335,7 +335,7 @@ func test_the_nail_spot_is_in_plain_view_and_the_gun_stays_chosen(
 
 
 func test_changing_your_mind_quickly_still_stands_the_wall_up_before_the_roof_lands() -> void:
-	game.hud.skip_pressed.emit()
+	game.hud.shortcut_pressed.emit()
 	game.level.nail_or_test()
 	game.level.nail_or_test()
 	await get_tree().create_timer(0.7).timeout

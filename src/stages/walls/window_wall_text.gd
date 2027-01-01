@@ -12,6 +12,18 @@ const TOOL_NAMES: Dictionary[WallSite.Tool, String] = {
 	WallSite.Tool.NAIL_GUN: "Nail gun",
 }
 
+const TOOL_IDS: Dictionary[WallSite.Tool, StringName] = {
+	WallSite.Tool.PULL: &"pull",
+	WallSite.Tool.STUD: &"stud",
+	WallSite.Tool.SMALL_BEAM: &"small_beam",
+	WallSite.Tool.BIG_BEAM: &"big_beam",
+	WallSite.Tool.HUGE_BEAM: &"huge_beam",
+	WallSite.Tool.HAMMER: &"hammer",
+	WallSite.Tool.NAIL_GUN: &"nail_gun",
+}
+
+const NOTHING_YET := "Parts get written down here once you've made them work."
+
 ## Each note joins the notebook in the phase that teaches it.
 const NOTEBOOK: Array[Array] = [
 	[
@@ -62,10 +74,14 @@ const NOTEBOOK: Array[Array] = [
 	],
 ]
 
-const DISCLAIMER := (
-	"Simplified US wood framing with teaching numbers. For a real project, "
-	+ "check your local code and permits."
-)
+
+## What the notebook says by this part of the level.
+static func notes(phase: WindowWallLevel.Phase) -> Array:
+	var found := []
+	for entry in NOTEBOOK:
+		if phase >= entry[0]:
+			found.append([entry[1], entry[2]])
+	return found
 
 
 static func part_name(part: WallPart) -> String:
@@ -105,6 +121,8 @@ static func next_button(level: WindowWallLevel) -> String:
 			return "Call the crew"
 		WindowWallLevel.Phase.CREW:
 			return "Get it inspected"
+		WindowWallLevel.Phase.DONE:
+			return "Finish the walls"
 	return "Next"
 
 

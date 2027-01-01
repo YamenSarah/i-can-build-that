@@ -2,6 +2,7 @@ extends SceneTree
 ## Plays the level and saves pictures of each step. Usage:
 ##   godot --path . --fixed-fps 60 -s res://tools/shots.gd -- <folder>
 
+var build: BuildGame
 var game: Node
 var folder: String
 
@@ -24,17 +25,19 @@ func _shot(title: String, seconds := 2.0) -> void:
 
 
 func _play() -> void:
-	game = load("res://scenes/window_wall.tscn").instantiate()
-	root.add_child(game)
+	build = load("res://scenes/build.tscn").instantiate()
+	root.add_child(build)
+	build.play(&"walls")
+	game = build.stage
 	await _shot("01_start")
 	var level: Object = game.level
 	for id: StringName in [&"stud_left", &"king_left", &"king_right", &"stud_right"]:
 		level.place(1, id)
 	level.set_roof()
 	await _shot("02_fails", 3.0)
-	game.hud.weight_button.button_pressed = true
+	game.hud.flow_button.button_pressed = true
 	await _shot("03_fails_weight", 0.5)
-	game.hud.weight_button.button_pressed = false
+	game.hud.flow_button.button_pressed = false
 	level.rewind()
 	await _shot("04_fix", 1.5)
 	level.place(3, &"beam")
@@ -45,14 +48,14 @@ func _play() -> void:
 	level.place(1, &"jack_right")
 	level.set_roof()
 	await _shot("06_holds", 3.0)
-	game.hud.weight_button.button_pressed = true
+	game.hud.flow_button.button_pressed = true
 	await _shot("07_holds_weight", 0.5)
 	game.hud.notebook_button.button_pressed = true
 	await _shot("08_notebook", 0.3)
 	game.hud.notebook_button.button_pressed = false
 	level.pull(&"stud_left")
 	await _shot("09_spare", 1.0)
-	game.hud.weight_button.button_pressed = false
+	game.hud.flow_button.button_pressed = false
 	level.pull(&"sill")
 	await _shot("10_sill", 1.5)
 	level.rewind()
@@ -77,9 +80,9 @@ func _play() -> void:
 	level.move_on()
 	await _shot("11_side", 2.5)
 	level.pull(&"beam")
-	game.hud.weight_button.button_pressed = true
+	game.hud.flow_button.button_pressed = true
 	await _shot("12_side_weight", 1.0)
-	game.hud.weight_button.button_pressed = false
+	game.hud.flow_button.button_pressed = false
 	level.move_on()
 	await _shot("13_crew", 2.5)
 	level.set_roof()
@@ -107,4 +110,6 @@ func _play() -> void:
 	level.trace_through(&"bottom_plate")
 	level.move_on()
 	await _shot("19_passed", 0.5)
+	game.next()
+	await _shot("20_card", 0.5)
 	quit()
