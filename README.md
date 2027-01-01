@@ -27,6 +27,7 @@ The first build is a small backyard office, in nine stages from bare ground to f
 | `src/level` | Plans and rules that stages share. No graphics. |
 | `src/game` | Runs the stages in order and hands each one what the last left behind |
 | `src/stages` | One folder per stage: its rules, its words and its 3D. See [docs/stages.md](docs/stages.md). |
+| `src/yard` | The tool chest and the material counts |
 | `src/view`, `src/ui`, `shaders` | The 3D walls, people, camera, weight view, buttons and sound |
 | `sounds` | Made from scratch by `tools/make_sounds.py`; edit that, not the files |
 | `tests` | Rules, scenes and a full playthrough |

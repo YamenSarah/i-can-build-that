@@ -74,6 +74,10 @@ func _refresh() -> void:
 
 An empty label hides a button. Set everything again after each change; it is cheap. For other panels and buttons, use `UiKit`.
 
+## Tools and materials
+
+The chest and the stacks beside the office fill themselves from the stage's id. To change what is in them, edit `src/yard/tool_list.gd` (what each tool does in each stage) or `src/yard/material_list.gd` (the counts, worked out from `OfficeSizes`). When a tool in your tray is a real one, give its `ToolChoice` the id it has in `ToolList`, such as `&"hammer"`. Then picking it up from the chest chooses it in the tray. The stage is paused while the player is over there. Keep the space around `Yard.AT` clear.
+
 ## Handing on the building
 
 End with `finish({"tilt": 2.0})`. Later stages read it with `state.fact(&"base", "tilt", 0.0)`. Always give a default that stands for sound work, because any stage can be opened by itself. Facts are saved as JSON, so use only text, true or false, numbers, lists and dictionaries with text keys. Numbers come back from a save as decimals.
