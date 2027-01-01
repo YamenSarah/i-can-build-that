@@ -10,6 +10,9 @@ var state: BuildState
 var camera: OrbitCamera
 var hud: Hud
 var sounds: SiteSounds
+## What earlier stages built, one child each, named after its stage. Hide it, or a child, when
+## it is in the way. It comes back for the next stage.
+var earlier: Node3D
 
 var _is_over := false
 
@@ -42,7 +45,7 @@ func stroke_moved(_at: Vector2) -> void:
 	pass
 
 
-## Always comes after stroke_started, even if the player leaves the window.
+## Always comes after stroke_started, even if a second finger lands or the player leaves.
 func stroke_ended(_at: Vector2) -> void:
 	pass
 

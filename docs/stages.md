@@ -49,7 +49,7 @@ func _refresh() -> void:
 
 ## What a stage can use
 
-`state`, `camera`, `hud` and `sounds` are ready when `begin()` runs. Use `_process` for time. Nothing is sent to a stage after it finishes.
+`state`, `camera`, `hud`, `sounds` and `earlier` are ready when `begin()` runs. `earlier` holds what earlier stages built, one child per stage id, so a stage inside the room can hide the walls in its way. Use `_process` for time. Nothing is sent to a stage after it finishes.
 
 | Override | When it runs |
 | --- | --- |

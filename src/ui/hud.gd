@@ -41,6 +41,7 @@ var card := StageCard.new()
 ## What the player learned in earlier stages, as [title, text] pairs.
 var earlier_notes: Array = []
 
+var _menu_button: Button
 var _goals_panel: PanelContainer
 var _edges := MarginContainer.new()
 var _message_panel := PanelContainer.new()
@@ -236,11 +237,11 @@ func _build_notebook() -> void:
 			sound.text = "Sound on" if on else "Sound off"
 			sound_toggled.emit(on)
 	)
-	var menu := UiKit.button("Menu", UiKit.DEEP)
-	menu.pressed.connect(menu_pressed.emit)
+	_menu_button = UiKit.button("Menu", UiKit.DEEP)
+	_menu_button.pressed.connect(menu_pressed.emit)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", GAP)
-	for button: Button in [sound, menu, close]:
+	for button: Button in [sound, _menu_button, close]:
 		button.custom_minimum_size.x = 90
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(button)
@@ -271,6 +272,11 @@ func clear() -> void:
 	card.visible = false
 	earlier_notes = []
 	set_notes([])
+
+
+func set_has_menu(has_menu: bool) -> void:
+	_menu_button.visible = has_menu
+	card.menu_button.visible = has_menu
 
 
 func set_header(text: String) -> void:
