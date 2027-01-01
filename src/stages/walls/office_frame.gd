@@ -34,6 +34,8 @@ var has_jacks := true
 var has_header := true
 ## The bottom plate runs across the doorway until the wall is up.
 var doorway_cut := true
+## Pieces the player pulled out of the front and left walls and never put back.
+var left_out: Dictionary[StringName, Array] = {}
 
 var _batches: Array[Batch] = []
 ## Degrees from flat on the ground.
@@ -179,7 +181,7 @@ func _place_wall(wall: StringName) -> void:
 func _pieces(wall: StringName) -> Array[Piece]:
 	match wall:
 		&"front":
-			return _from_plan(WallPlan.front())
+			return _from_plan(WallPlan.front(), left_out.get(&"front", []))
 		&"left":
 			return _left()
 		&"right":
@@ -188,7 +190,7 @@ func _pieces(wall: StringName) -> Array[Piece]:
 
 
 ## A wall from the window wall level, finished the way that works.
-func _from_plan(plan: WallPlan) -> Array[Piece]:
+func _from_plan(plan: WallPlan, missing: Array) -> Array[Piece]:
 	var parts := plan.starting_parts()
 	var beam := plan.beam_of(WallPlan.BeamSize.TWO_2X6)
 	parts.append(beam)
@@ -197,6 +199,8 @@ func _from_plan(plan: WallPlan) -> Array[Piece]:
 			parts.append(plan.vertical(id, beam))
 	var found: Array[Piece] = []
 	for part in parts:
+		if String(part.id) in missing:
+			continue
 		# One box for each board of a doubled plate.
 		var boards := part.layers if part.kind == WallPart.Kind.TOP_PLATE else 1
 		for index in boards:
@@ -209,7 +213,7 @@ func _from_plan(plan: WallPlan) -> Array[Piece]:
 
 func _left() -> Array[Piece]:
 	var plan := WallPlan.side()
-	var found := _from_plan(plan)
+	var found := _from_plan(plan, left_out.get(&"left", []))
 	for x in plan.rafter_spots:
 		var tall := top_at(&"left", x) - plan.plate_top()
 		if tall > 1.0:
@@ -238,14 +242,13 @@ func _right() -> Array[Piece]:
 		found.append(_flat(door_right, long, 0.75))
 	else:
 		found.append(_flat(0.0, long, 0.75))
-	# The header rests on the jacks wherever they end.
 	var jack_top := 1.5 + jack_length
 	if has_jacks:
 		found.append(_upright(door_left - 0.75, 1.5, jack_top))
 		found.append(_upright(door_right + 0.75, 1.5, jack_top))
 	if has_header:
 		var middle := door_left - 1.5 + header_length / 2.0
-		var at := Vector3(middle, (jack_top if has_jacks else OfficeSizes.DOOR_TALL) + 1.75, 0)
+		var at := Vector3(middle, OfficeSizes.DOOR_TALL + 1.75, 0)
 		found.append(Piece.new(at, Vector3(header_length, 3.5, 3.0)))
 	for x: float in [0.75, door_left - 2.25, door_right + 2.25, 57.0, 73.0, long - 0.75]:
 		found.append(_upright(x, 1.5, top_at(&"right", x) - PLATES - 0.2))
