@@ -1,4 +1,4 @@
-class_name FloorView
+class_name FinishFloorView
 extends Node3D
 ## The floor going down row by row from the back wall, following the first row.
 

@@ -19,7 +19,7 @@ var item := Item.DESK
 var room: RoomView
 
 var _walls: RoomFinishView
-var _floor: FloorView
+var _floor: FinishFloorView
 var _furniture: FurnitureView
 var _last := Vector2.INF
 var _sliding_right := false
@@ -40,7 +40,7 @@ func begin() -> void:
 	add_child(room)
 	_walls = RoomFinishView.new(level)
 	room.add_child(_walls)
-	_floor = FloorView.new(level)
+	_floor = FinishFloorView.new(level)
 	room.add_child(_floor)
 	_furniture = FurnitureView.new(level.furnishing)
 	room.add_child(_furniture)
@@ -149,7 +149,7 @@ func _work_to(spot: Vector2) -> void:
 
 ## Inches from the left wall and out from the back wall.
 func _on_floor(at: Vector2) -> Vector2:
-	var spot := room.touch(camera, at, Surface.FLOOR, FloorView.THICK)
+	var spot := room.touch(camera, at, Surface.FLOOR, FinishFloorView.THICK)
 	if spot == Vector2.INF:
 		return spot
 	var back := RoomView.SIDE_START - RoomView.BACK_FACE

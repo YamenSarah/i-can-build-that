@@ -16,10 +16,11 @@ const BAYS := 6
 const CABLE_HEIGHT := 18.0
 const CABLE_STUDS: Array[int] = [0, 1, 2, 3]
 const OUTLET_BAY := 3
-const OUTLET := Vector2(60.0, CABLE_HEIGHT)
+## The same places the power stage puts its boxes.
+const OUTLET := Vector2(61.1, CABLE_HEIGHT)
 ## The light switch is on the last stud. Its cable is stapled up the side of that stud, out of
 ## the way of the insulation.
-const SWITCH := Vector2(92.5, 48.0)
+const SWITCH := Vector2(93.3, 48.0)
 ## One wall panel is this wide, so its edge lands on the middle stud.
 const PANEL_WIDTH := 48.0
 const PANEL_THICK := 0.5
