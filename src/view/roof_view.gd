@@ -1,9 +1,12 @@
 class_name RoofView
 extends Node3D
 ## Rafters and boards. The front edge rides on the top plate, so it sags when the plate does.
+## It is a chalk drawing until it is set on the wall, and turns into lumber on the way down.
 ## Drawn as two or three batches, because a phone slows down with hundreds of separate pieces.
 
 signal landed
+## How much of it is real now, from 0 for a drawing to 1.
+signal built_changed(amount: float)
 
 const INCH := LumberMesh.INCH
 const OVERHANG := 12.0
@@ -20,6 +23,8 @@ var _depth: float
 var _back_height: float
 var _height := LIFTED
 var _speed := 0.0
+var _built := 0.0
+var _batches: Array[MultiMeshInstance3D] = []
 var _boards_per_bay: int
 var _rafters: MultiMesh
 var _boards: MultiMesh
@@ -35,10 +40,10 @@ func _init(plan: WallPlan, depth: float, back_height: float, snowy: bool) -> voi
 	var count := plan.rafter_spots.size()
 	_boards_per_bay = int((_length() - 4.0) / BOARD_STEP)
 	var boards := (count - 1) * _boards_per_bay
-	_rafters = _batch(Vector3(1.5, RAFTER_HEIGHT, _length()), Color(0.77, 0.59, 0.38), count)
-	_boards = _batch(Vector3(1, 0.75, 5.5), Color(0.72, 0.56, 0.38), boards)
+	_rafters = _batch(Vector3(1.5, RAFTER_HEIGHT, _length()), count)
+	_boards = _batch(Vector3(1, 0.75, 5.5), boards)
 	if snowy:
-		_snow = _batch(Vector3(1, 4.0, BOARD_STEP), Color(0.93, 0.96, 1.0), boards)
+		_snow = _batch(Vector3(1, 4.0, BOARD_STEP), boards, Color(0.93, 0.96, 1.0))
 
 
 func has_landed() -> bool:
@@ -47,9 +52,13 @@ func has_landed() -> bool:
 
 func snap() -> void:
 	_height = 0.0 if on_wall else LIFTED
+	_show_built(1.0 if on_wall else 0.0)
 
 
 func follow(plate_drop: Callable, delta: float) -> void:
+	var target := 1.0 if on_wall else 0.0
+	if _built != target:
+		_show_built(move_toward(_built, target, delta * Blueprint.BUILD_SPEED))
 	if on_wall:
 		var was_up := _height >= 0.01
 		_speed += 5.0 * delta
@@ -68,23 +77,33 @@ func follow(plate_drop: Callable, delta: float) -> void:
 		_draw(shape)
 
 
+func _show_built(amount: float) -> void:
+	_built = amount
+	for batch in _batches:
+		Blueprint.show_built(batch, amount)
+	built_changed.emit(amount)
+
+
 func _length() -> float:
 	return Vector2(_depth, _plan.plate_top() - _back_height).length() + OVERHANG * 2.0
 
 
-func _batch(size: Vector3, color: Color, count: int) -> MultiMesh:
+func _batch(size: Vector3, count: int, paint := Color.TRANSPARENT) -> MultiMesh:
 	var box := BoxMesh.new()
 	box.size = size * INCH
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.9
-	box.material = material
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D
 	batch.mesh = box
 	batch.instance_count = count
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = batch
+	var material := Blueprint.lumber(box.size, float(_batches.size()), Blueprint.BATCHED)
+	material.set_shader_parameter(&"paint", paint)
+	if size.x == 1.0:
+		# The stretched ones run along the wall, whatever shape the unstretched box is.
+		material.set_shader_parameter(&"axis", 0)
+	node.material_override = material
+	_batches.append(node)
 	# The batch moves without telling the renderer, so give it a box that always fits.
 	var reach := Vector3(_plan.width + 24.0, 90.0, _length() + 24.0) * INCH
 	node.custom_aabb = AABB(

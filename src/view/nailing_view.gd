@@ -21,17 +21,11 @@ var _since_blow := 0.0
 var _swing: Tween
 
 
-## Blocks on the grass for the wall to lie on.
+## Blocks on the ground for the wall to lie on.
 static func blocks() -> Node3D:
 	var pair := Node3D.new()
 	for x: float in [-30.0, 30.0]:
-		var block := MeshInstance3D.new()
-		var box := BoxMesh.new()
-		box.size = Vector3(5.5, 8.6, 20.0) * INCH
-		block.mesh = box
-		block.position = Vector3(x, -4.4, 80.0) * INCH
-		block.material_override = _paint(Color(0.55, 0.43, 0.30))
-		pair.add_child(block)
+		pair.add_child(Blueprint.piece(Vector3(5.5, 8.6, 20.0), Vector3(x, -4.4, 80.0)))
 	return pair
 
 

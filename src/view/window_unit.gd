@@ -1,7 +1,7 @@
 class_name WindowUnit
 extends Node3D
-## The window or door itself. It waits beside the wall, slides in, and cracks if the wall
-## sags onto it.
+## The window or door itself. It is a drawing while it waits beside the wall, then
+## slides in and becomes real. It cracks if the wall sags onto it.
 
 signal broke
 
@@ -18,6 +18,9 @@ var cracked := false:
 var place := Place.WAITING
 
 var _cracks := MeshInstance3D.new()
+var _pieces: Array[MeshInstance3D] = []
+## 0 is a drawing and 1 is the real window.
+var _built := 0.0
 var _plan: WallPlan
 var _size: Vector2
 
@@ -26,26 +29,28 @@ func _init(plan: WallPlan) -> void:
 	name = "Window"
 	_plan = plan
 	_size = plan.opening.size - Vector2(1.0, 1.0)
-	var frame := StandardMaterial3D.new()
-	frame.albedo_color = FRAME_COLOR
-	frame.roughness = 0.5
 	var glass := StandardMaterial3D.new()
-	glass.albedo_color = Color(0.62, 0.82, 0.92, 0.32)
+	glass.albedo_color = Color(0.6, 0.8, 1.0, 0.16)
 	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	glass.roughness = 0.08
 	glass.metallic_specular = 0.8
 	var bar := 2.0
 	var half := _size / 2.0
-	_box(Vector3(_size.x, bar, 3.0), Vector3(0, half.y - bar / 2.0, 0), frame)
-	_box(Vector3(_size.x, bar, 3.0), Vector3(0, -half.y + bar / 2.0, 0), frame)
-	_box(Vector3(bar, _size.y - bar * 2.0, 3.0), Vector3(half.x - bar / 2.0, 0, 0), frame)
-	_box(Vector3(bar, _size.y - bar * 2.0, 3.0), Vector3(-half.x + bar / 2.0, 0, 0), frame)
-	_box(Vector3(1.2, _size.y - bar * 2.0, 1.6), Vector3.ZERO, frame)
-	_box(Vector3(_size.x - bar * 2.0, _size.y - bar * 2.0, 0.3), Vector3.ZERO, glass)
+	_box(Vector3(_size.x, bar, 3.0), Vector3(0, half.y - bar / 2.0, 0), FRAME_COLOR)
+	_box(Vector3(_size.x, bar, 3.0), Vector3(0, -half.y + bar / 2.0, 0), FRAME_COLOR)
+	_box(Vector3(bar, _size.y - bar * 2.0, 3.0), Vector3(half.x - bar / 2.0, 0, 0), FRAME_COLOR)
+	_box(Vector3(bar, _size.y - bar * 2.0, 3.0), Vector3(-half.x + bar / 2.0, 0, 0), FRAME_COLOR)
+	_box(Vector3(1.2, _size.y - bar * 2.0, 1.6), Vector3.ZERO, FRAME_COLOR)
+	var pane := MeshInstance3D.new()
+	var sheet := BoxMesh.new()
+	sheet.size = Vector3(_size.x - bar * 2.0, _size.y - bar * 2.0, 0.3) * INCH
+	pane.mesh = sheet
+	pane.material_override = glass
+	pane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(pane)
 	if not plan.has_sill:
 		# A door: solid panels at the bottom, and a handle on each side.
-		var panel := StandardMaterial3D.new()
-		panel.albedo_color = Color(0.20, 0.42, 0.47)
+		var panel := Color("2f7f86")
 		_box(Vector3(_size.x - 4.0, 24.0, 1.4), Vector3(0, -half.y + 14.0, 0), panel)
 		_box(Vector3(1.0, 6.0, 3.4), Vector3(3.0, -4.0, 0), panel)
 		_box(Vector3(1.0, 6.0, 3.4), Vector3(-3.0, -4.0, 0), panel)
@@ -54,20 +59,17 @@ func _init(plan: WallPlan) -> void:
 	add_child(_cracks)
 
 
-func _box(size: Vector3, at: Vector3, material: Material) -> void:
-	var node := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size * INCH
-	node.mesh = box
-	node.position = at * INCH
-	node.material_override = material
-	node.cast_shadow = (
-		SHADOW_OFF if material.transparency else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	)
+func _box(size: Vector3, at: Vector3, color: Color) -> void:
+	var node := Blueprint.piece(size, at, false)
+	node.material_override = Blueprint.painted(size * INCH, color)
 	add_child(node)
+	_pieces.append(node)
 
 
-const SHADOW_OFF := GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+func _show_built(amount: float) -> void:
+	_built = amount
+	for node in _pieces:
+		Blueprint.show_built(node, amount)
 
 
 ## Jagged lines spreading from the top middle, where the wall presses down.
@@ -119,8 +121,12 @@ func _target() -> Transform3D:
 
 func snap() -> void:
 	transform = _target()
+	_show_built(0.0 if place == Place.WAITING else 1.0)
 
 
 func _process(delta: float) -> void:
 	transform = transform.interpolate_with(_target(), 1.0 - exp(-7.0 * delta))
 	_cracks.visible = cracked
+	var target := 0.0 if place == Place.WAITING else 1.0
+	if _built != target:
+		_show_built(move_toward(_built, target, delta * Blueprint.BUILD_SPEED))

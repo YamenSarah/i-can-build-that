@@ -1,6 +1,6 @@
 class_name PersonView
 extends Node3D
-## A simple site person. The crew hop when they work, and jump back when a wall fails.
+## A person sketched in chalk. The crew hop when they work, and jump back when a wall fails.
 
 var _body := Node3D.new()
 var _base: Vector3
@@ -8,22 +8,24 @@ var _hop: Tween
 
 
 func _init(shirt: Color, hat: Color, holds_clipboard := false) -> void:
-	var skin := Color(0.62, 0.44, 0.33)
+	var trousers := Color("1d4f8c")
+	var skin := Color("6f9fd2")
 	add_child(_body)
-	_shape(_tube(0.11, 0.11, 0.72), Vector3(0, 0.36, 0), Color(0.22, 0.27, 0.36))
-	_shape(_tube(0.13, 0.17, 0.52), Vector3(0, 0.96, 0), shirt)
-	_shape(_ball(0.13), Vector3(0, 1.36, 0), skin)
-	_shape(_tube(0.10, 0.155, 0.12), Vector3(0, 1.47, 0), hat)
-	_shape(_tube(0.19, 0.19, 0.02), Vector3(0, 1.41, 0.02), hat)
 	for side: float in [-1.0, 1.0]:
-		_shape(_tube(0.045, 0.045, 0.46), Vector3(side * 0.2, 0.96, 0.05), shirt.darkened(0.15))
+		_limb(Vector3(side * 0.085, 0.05, 0), Vector3(side * 0.07, 0.70, 0), 0.062, trousers)
+		_limb(Vector3(side * 0.085, 0.045, 0), Vector3(side * 0.10, 0.045, 0.10), 0.045, trousers)
+		var elbow := Vector3(side * 0.25, 0.92, 0.0)
+		_limb(Vector3(side * 0.16, 1.16, 0), elbow, 0.046, shirt)
+		_limb(elbow, Vector3(side * 0.14, 0.94, 0.2), 0.038, skin)
+	_shape(_tube(0.16, 0.13, 0.42), Vector3(0, 0.90, 0), shirt)
+	_shape(_ball(0.16), Vector3(0, 1.10, 0), shirt)
+	_shape(_ball(0.115), Vector3(0, 1.36, 0), skin)
+	_shape(_ball(0.135), Vector3(0, 1.42, 0), hat)
+	_shape(_tube(0.175, 0.175, 0.02), Vector3(0, 1.41, 0.03), hat)
 	if holds_clipboard:
 		var board := BoxMesh.new()
-		board.size = Vector3(0.22, 0.28, 0.02)
-		_shape(board, Vector3(0.12, 1.0, 0.2), Color(0.55, 0.38, 0.22))
-		var paper := BoxMesh.new()
-		paper.size = Vector3(0.18, 0.23, 0.022)
-		_shape(paper, Vector3(0.12, 0.99, 0.202), Color(0.97, 0.97, 0.94))
+		board.size = Vector3(0.24, 0.30, 0.02)
+		_shape(board, Vector3(0.0, 1.0, 0.24), Blueprint.CHALK)
 
 
 func stand_at(spot: Vector3, facing: float) -> void:
@@ -57,15 +59,28 @@ func _start_hop() -> void:
 	_hop = create_tween().set_trans(Tween.TRANS_QUAD)
 
 
-func _shape(mesh: PrimitiveMesh, at: Vector3, color: Color) -> void:
+func _shape(mesh: PrimitiveMesh, at: Vector3, color: Color) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
 	node.mesh = mesh
 	node.position = at
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 0.9
+	var material := ShaderMaterial.new()
+	material.shader = Blueprint.FIGURE
+	material.set_shader_parameter(&"color", color)
 	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_body.add_child(node)
+	return node
+
+
+## A rounded arm or leg from one joint to the next.
+func _limb(from: Vector3, to: Vector3, thick: float, color: Color) -> void:
+	var mesh := CapsuleMesh.new()
+	mesh.radius = thick
+	mesh.height = from.distance_to(to) + thick * 2.0
+	mesh.radial_segments = 12
+	mesh.rings = 4
+	var node := _shape(mesh, (from + to) / 2.0, color)
+	node.quaternion = Quaternion(Vector3.UP, (to - from).normalized())
 
 
 func _tube(top: float, bottom: float, height: float) -> CylinderMesh:
