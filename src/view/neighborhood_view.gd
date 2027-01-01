@@ -26,8 +26,10 @@ func _init(site: WallSite) -> void:
 		var office := Node3D.new()
 		office.position.x = SPACING * index
 		add_child(office)
-		office.add_child(OfficeBase.new(site.plan.width, DEPTH, BACK_HEIGHT))
+		var base := OfficeBase.new(site.plan.width, DEPTH, BACK_HEIGHT)
+		office.add_child(base)
 		var wall := WallView.new(site, RoofView.new(site.plan, DEPTH, BACK_HEIGHT, true))
+		wall.roof.built_changed.connect(base.show_back_wall)
 		office.add_child(wall)
 		walls.append(wall)
 		var person := PersonView.new(shirts[index], Color(0.98, 0.80, 0.16))

@@ -14,8 +14,10 @@ var camera := OrbitCamera.new()
 var hud := Hud.new()
 var sounds := SiteSounds.new()
 
+var _ground := SiteView.new()
 ## Everything that a restart throws away.
 var _stage: Node3D
+var _sizes: Dimensions
 var _front: WallView
 var _side: WallView
 var _neighborhood: NeighborhoodView
@@ -30,7 +32,7 @@ var _clock := 0.0
 
 
 func _ready() -> void:
-	add_child(SiteView.new())
+	add_child(_ground)
 	add_child(camera)
 	add_child(hud)
 	add_child(sounds)
@@ -53,6 +55,8 @@ func _process(delta: float) -> void:
 
 func start() -> void:
 	if _stage:
+		# It lasts until the end of the frame, and must not redraw the back wall meanwhile.
+		_stage.process_mode = Node.PROCESS_MODE_DISABLED
 		_stage.queue_free()
 		camera.go_to(Vector3(0.0, 1.38, -0.1), 0.0, deg_to_rad(-22.0), 5.0)
 	_side = null
@@ -68,7 +72,11 @@ func start() -> void:
 	level = WindowWallLevel.new()
 	tool = WallSite.Tool.STUD
 	_front = WallView.new(level.front, RoofView.new(level.front.plan, 84.0, 78.0, false))
+	_front.roof.built_changed.connect(_ground.office.show_back_wall)
+	_ground.office.show_back_wall(0.0)
 	_add_wall(_front)
+	_sizes = Dimensions.new(level.front.plan)
+	_stage.add_child(_sizes)
 	wall = _front
 	level.changed.connect(_on_level_changed)
 	level.happened.connect(_on_happened)
@@ -232,6 +240,8 @@ func _on_gust_over() -> void:
 func _show_phase() -> void:
 	match level.phase:
 		WindowWallLevel.Phase.NAIL:
+			# The wall is about to lie down where these are drawn.
+			_sizes.visible = false
 			_nailing = NailingView.new(level.front.plan, level.nails)
 			_front.site = level.front
 			_front.frame.add_child(_nailing)

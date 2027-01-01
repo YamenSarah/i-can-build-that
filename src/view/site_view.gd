@@ -1,79 +1,90 @@
 class_name SiteView
 extends Node3D
-## The backyard: gravel pad, skids, floor and the back wall the rafters rest on.
+## The sheet of blueprint paper the game happens on, with its light and a few sketched trees.
 
 const INCH := LumberMesh.INCH
+const SHEET := preload("res://shaders/sheet.gdshader")
+const GRAIN := preload("res://shaders/paper.gdshader")
+
+var office := OfficeBase.new(96.0, 84.0, 78.0)
 
 
 func _init() -> void:
 	name = "Site"
-	_box(Vector3(4000, 2, 4000), Vector3(0, -11.5, 0), Color(0.30, 0.42, 0.22))
-	add_child(OfficeBase.new(96.0, 84.0, 78.0))
-	_tree(Vector3(-210, -10, -210), 1.2)
-	_tree(Vector3(170, -10, -260), 1.5)
-	_tree(Vector3(270, -10, -330), 1.0)
-	_tree(Vector3(-330, -10, -300), 1.6)
-	_tree(Vector3(20, -10, -380), 1.4)
-	_tree(Vector3(520, -10, -340), 1.5)
-	_tree(Vector3(760, -10, -300), 1.2)
+	add_child(office)
+	_lay_sheet()
+	_tree(1, Vector3(-190, 0, -230), 4.6)
+	_tree(2, Vector3(120, 0, -290), 5.2)
+	_tree(5, Vector3(560, 0, -290), 4.8)
+	_tree(3, Vector3(-290, 0, 60), 4.6)
 	_lights()
+	_paper_grain()
 
 
-func _tree(at: Vector3, size: float) -> void:
-	_box(Vector3(10, 60, 10) * size, at + Vector3(0, 30, 0) * size, Color(0.40, 0.31, 0.23))
-	for index in 3:
-		var node := MeshInstance3D.new()
-		var cone := CylinderMesh.new()
-		cone.top_radius = 0.0
-		cone.bottom_radius = (52.0 - index * 11.0) * size * INCH
-		cone.height = 72.0 * size * INCH
-		cone.radial_segments = 7
-		cone.rings = 0
-		node.mesh = cone
-		node.position = (at + Vector3(0, 78.0 + index * 38.0, 0) * size) * INCH
-		node.rotation.y = index * 0.6
-		node.material_override = _paint(Color(0.24, 0.42, 0.27).lightened(index * 0.05))
-		add_child(node)
+func _tree(number: int, at: Vector3, tall: float) -> void:
+	var tree := SketchTree.new(number, tall)
+	tree.position = Vector3(at.x, Dimensions.GROUND, at.z) * INCH
+	add_child(tree)
 
 
-func _paint(color: Color) -> StandardMaterial3D:
-	var material := StandardMaterial3D.new()
-	material.albedo_color = color
-	material.roughness = 1.0
-	return material
+func _lay_sheet() -> void:
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(120, 120)
+	var material := ShaderMaterial.new()
+	material.shader = SHEET
+	material.set_shader_parameter(&"paper", Blueprint.PAPER.lightened(0.05))
+	var sheet := MeshInstance3D.new()
+	sheet.mesh = plane
+	sheet.material_override = material
+	sheet.position.y = (Dimensions.GROUND - 0.2) * INCH
+	sheet.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(sheet)
 
 
-func _box(size: Vector3, at: Vector3, color: Color) -> void:
-	var node := MeshInstance3D.new()
-	var box := BoxMesh.new()
-	box.size = size * INCH
-	node.mesh = box
-	node.position = at * INCH
-	node.material_override = _paint(color)
-	add_child(node)
+## The grain of the paper, under the buttons and over everything else.
+func _paper_grain() -> void:
+	var pulp := FastNoiseLite.new()
+	pulp.frequency = 0.16
+	pulp.fractal_octaves = 3
+	var grain := NoiseTexture2D.new()
+	grain.width = 256
+	grain.height = 256
+	grain.seamless = true
+	grain.noise = pulp
+	var material := ShaderMaterial.new()
+	material.shader = GRAIN
+	material.set_shader_parameter(&"grain", grain)
+	var cover := ColorRect.new()
+	cover.material = material
+	cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cover.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var layer := CanvasLayer.new()
+	layer.layer = 0
+	layer.add_child(cover)
+	add_child(layer)
 
 
 func _lights() -> void:
 	var sun := DirectionalLight3D.new()
-	sun.rotation_degrees = Vector3(-48, 32, 0)
-	sun.light_color = Color(1.0, 0.95, 0.86)
-	sun.light_energy = 0.8
+	sun.rotation_degrees = Vector3(-44, 42, 0)
+	sun.light_color = Color("fff0da")
+	sun.light_energy = 1.0
 	sun.shadow_enabled = true
 	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 	sun.directional_shadow_max_distance = 14.0
 	add_child(sun)
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.36, 0.58, 0.82)
-	sky_material.sky_horizon_color = Color(0.80, 0.88, 0.92)
-	sky_material.ground_horizon_color = Color(0.72, 0.80, 0.74)
-	sky_material.ground_bottom_color = Color(0.42, 0.55, 0.34)
-	var sky := Sky.new()
-	sky.sky_material = sky_material
 	var environment := Environment.new()
-	environment.background_mode = Environment.BG_SKY
-	environment.sky = sky
-	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	environment.ambient_light_energy = 0.45
+	environment.background_mode = Environment.BG_COLOR
+	environment.background_color = Blueprint.PAPER
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	environment.ambient_light_color = Color("c3d3ee")
+	environment.ambient_light_energy = 0.55
+	# The sheet fades into the page, so it never ends at a horizon.
+	environment.fog_enabled = true
+	environment.fog_mode = Environment.FOG_MODE_DEPTH
+	environment.fog_light_color = Blueprint.PAPER
+	environment.fog_depth_begin = 8.0
+	environment.fog_depth_end = 24.0
 	var world := WorldEnvironment.new()
 	world.environment = environment
 	add_child(world)

@@ -23,6 +23,7 @@ Read the decision log before proposing a change of direction. If a choice is Yam
 
 - **Keep the weight model free of graphics.** `src/model` and `src/level` never use nodes, so rule tests stay fast.
 - **Strength and roof numbers are teaching values.** No builder has reviewed them. Do not present them as engineering.
+- **The look is a living blueprint (D-012).** What is not built is chalk lines on blue, and turns into real material when built. Get pieces, lines and lettering from `src/view/blueprint.gd`, and never draw something as real before it is built. Orange is kept for weight and the main button.
 - **Design for touch** as well as mouse. *(Proposed, not confirmed by Yamen.)*
 - **Building parts are made in code at exact sizes**, in inches. *(Proposed.)*
 - **Higgsfield uses Yamen's credits.** Ask before spending them.

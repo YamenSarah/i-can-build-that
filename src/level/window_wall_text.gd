@@ -161,7 +161,7 @@ static func _building(level: WindowWallLevel) -> String:
 				if not site.parts.has(id):
 					return (
 						"This is the front wall of your office. "
-						+ "Tap the blue outlines to stand the studs."
+						+ "Tap the glowing outlines to stand the studs."
 					)
 			return "That matches the plan. Set the roof on it and see how it does."
 		WindowWallLevel.Phase.FIX:

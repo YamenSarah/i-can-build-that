@@ -11,10 +11,10 @@ signal next_pressed
 signal sound_toggled(on: bool)
 signal skip_pressed
 
-const INK := Color(0.10, 0.13, 0.18)
-const PAPER := Color(0.98, 0.96, 0.91)
-const BLUE := Color(0.13, 0.42, 0.75)
-const ORANGE := Color(0.93, 0.52, 0.13)
+const DEEP := Color("0c2a50")
+const CHALK := Color("e4f1ff")
+const BLUE := Color("2c66ac")
+const ORANGE := Color("f59a2e")
 ## The layout is drawn for this size, and scales with bigger and smaller windows.
 const DESIGN_SIZE := Vector2(1280, 720)
 ## Buttons never shrink below this, so they stay finger sized on a phone.
@@ -130,13 +130,13 @@ func _fit_safe_area() -> void:
 func _box(color: Color, border := Color.TRANSPARENT) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
-	style.set_corner_radius_all(12)
+	style.set_corner_radius_all(5)
 	style.set_content_margin_all(12)
 	style.content_margin_left = 18
 	style.content_margin_right = 18
 	if border.a > 0.0:
 		style.border_color = border
-		style.set_border_width_all(3)
+		style.set_border_width_all(2)
 	return style
 
 
@@ -147,16 +147,22 @@ func _button(text: String, color: Color, toggle := false) -> Button:
 	button.focus_mode = Control.FOCUS_NONE
 	button.custom_minimum_size = Vector2(140, 68)
 	button.add_theme_font_size_override("font_size", 19)
-	var ink := INK if color == PAPER else Color.WHITE
+	var ink := DEEP if color == ORANGE else CHALK
+	var edge := ORANGE if color == ORANGE else Color(CHALK, 0.7)
 	for state: String in ["font_color", "font_hover_color", "font_focus_color"]:
 		button.add_theme_color_override(state, ink)
-	button.add_theme_color_override("font_pressed_color", Color.WHITE)
-	button.add_theme_color_override("font_hover_pressed_color", Color.WHITE)
+	# A chosen tool is filled in with chalk.
+	var chosen := DEEP if toggle else ink
+	button.add_theme_color_override("font_pressed_color", chosen)
+	button.add_theme_color_override("font_hover_pressed_color", chosen)
 	button.add_theme_color_override("font_disabled_color", Color(ink, 0.5))
-	button.add_theme_stylebox_override("normal", _box(color))
-	button.add_theme_stylebox_override("hover", _box(color.lightened(0.12)))
-	button.add_theme_stylebox_override("pressed", _box(BLUE if toggle else color.darkened(0.15)))
-	button.add_theme_stylebox_override("disabled", _box(Color(color.lerp(Color.GRAY, 0.35), 0.85)))
+	button.add_theme_stylebox_override("normal", _box(color, edge))
+	button.add_theme_stylebox_override("hover", _box(color.lightened(0.12), edge))
+	var down := CHALK if toggle else color.darkened(0.15)
+	button.add_theme_stylebox_override("pressed", _box(down, edge))
+	button.add_theme_stylebox_override(
+		"disabled", _box(Color(color.darkened(0.15), 0.85), Color(edge, 0.25))
+	)
 	return button
 
 
@@ -184,11 +190,11 @@ func _place_under_message(control: Control, across: Control.SizeFlags) -> void:
 func _build_message() -> void:
 	var panel := _message_panel
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_theme_stylebox_override("panel", _box(Color(PAPER, 0.96)))
+	panel.add_theme_stylebox_override("panel", _box(Color(DEEP, 0.94), Color(CHALK, 0.7)))
 	message.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	message.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	message.add_theme_font_size_override("font_size", 21)
-	message.add_theme_color_override("font_color", INK)
+	message.add_theme_color_override("font_color", CHALK)
 	panel.add_child(message)
 	_place(panel, Control.SIZE_SHRINK_CENTER, Control.SIZE_SHRINK_BEGIN)
 
@@ -197,9 +203,9 @@ func _build_side() -> void:
 	var right := VBoxContainer.new()
 	right.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_theme_constant_override("separation", 10)
-	weight_button = _button("Weight view", PAPER, true)
+	weight_button = _button("Weight view", DEEP, true)
 	weight_button.toggled.connect(func(on: bool) -> void: weight_toggled.emit(on))
-	notebook_button = _button("Notebook", PAPER, true)
+	notebook_button = _button("Notebook", DEEP, true)
 	notebook_button.toggled.connect(func(on: bool) -> void: notebook.visible = on)
 	right.add_child(weight_button)
 	right.add_child(notebook_button)
@@ -207,9 +213,9 @@ func _build_side() -> void:
 
 	_goals_panel = PanelContainer.new()
 	_goals_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_goals_panel.add_theme_stylebox_override("panel", _box(Color(INK, 0.82)))
+	_goals_panel.add_theme_stylebox_override("panel", _box(Color(DEEP, 0.82)))
 	goals.add_theme_font_size_override("font_size", 17)
-	goals.add_theme_color_override("font_color", PAPER)
+	goals.add_theme_color_override("font_color", CHALK)
 	_goals_panel.add_child(goals)
 	_place_under_message(_goals_panel, Control.SIZE_SHRINK_BEGIN)
 
@@ -221,7 +227,7 @@ func _build_bottom() -> void:
 	tray.add_theme_constant_override("v_separation", GAP)
 	var group := ButtonGroup.new()
 	for tool: WallSite.Tool in WallSite.Tool.values():
-		var button := _button(WindowWallText.TOOL_NAMES[tool], PAPER, true)
+		var button := _button(WindowWallText.TOOL_NAMES[tool], DEEP, true)
 		button.button_group = group
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		button.pressed.connect(func() -> void: tool_chosen.emit(tool))
@@ -232,7 +238,7 @@ func _build_bottom() -> void:
 	var actions := HBoxContainer.new()
 	actions.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	actions.add_theme_constant_override("separation", 10)
-	restart_button = _button("Play again", PAPER)
+	restart_button = _button("Play again", DEEP)
 	restart_button.pressed.connect(restart_pressed.emit)
 	rewind_button = _button("Rewind", BLUE)
 	rewind_button.pressed.connect(rewind_pressed.emit)
@@ -247,7 +253,7 @@ func _build_bottom() -> void:
 
 func _build_notebook() -> void:
 	notebook.visible = false
-	notebook.add_theme_stylebox_override("panel", _box(PAPER, Color(0.80, 0.74, 0.62)))
+	notebook.add_theme_stylebox_override("panel", _box(DEEP, CHALK))
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	notebook.add_child(column)
@@ -259,7 +265,7 @@ func _build_notebook() -> void:
 	# On a phone the notebook covers the button that opened it.
 	var close := _button("Close", BLUE)
 	close.pressed.connect(func() -> void: notebook_button.button_pressed = false)
-	var sound := _button("Sound on", PAPER, true)
+	var sound := _button("Sound on", DEEP, true)
 	sound.button_pressed = true
 	sound.toggled.connect(
 		func(on: bool) -> void:
@@ -286,23 +292,25 @@ func _write_notebook(phase: WindowWallLevel.Phase) -> void:
 	for child in _notes.get_children():
 		_notes.remove_child(child)
 		child.queue_free()
-	_note(_notes, "Site notebook", 24, INK)
+	_note(_notes, "Site notebook", 30, CHALK, true)
 	if phase < WindowWallLevel.Phase.EXPLORE:
-		_note(_notes, "Parts get written down here once you've made them work.", 18, INK)
+		_note(_notes, "Parts get written down here once you've made them work.", 18, CHALK)
 	for entry: Array in WindowWallText.NOTEBOOK:
 		if phase >= entry[0]:
-			_note(_notes, entry[1], 19, BLUE)
-			_note(_notes, entry[2], 17, INK)
-	_note(_notes, WindowWallText.DISCLAIMER, 14, Color(INK, 0.7))
+			_note(_notes, entry[1], 23, ORANGE, true)
+			_note(_notes, entry[2], 17, CHALK)
+	_note(_notes, WindowWallText.DISCLAIMER, 14, Color(CHALK, 0.75))
 
 
-func _note(column: Node, text: String, size: int, color: Color) -> void:
+func _note(column: Node, text: String, size: int, color: Color, lettered := false) -> void:
 	var label := Label.new()
 	label.text = text
 	label.custom_minimum_size = Vector2(_note_width, 0)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_size_override("font_size", size)
 	label.add_theme_color_override("font_color", color)
+	if lettered:
+		label.add_theme_font_override("font", Blueprint.LETTERING)
 	column.add_child(label)
 
 

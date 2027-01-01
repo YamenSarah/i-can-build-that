@@ -14,7 +14,7 @@ One agent works in an area at a time. If a change must cross into another area, 
 | Area | Owns | Covers |
 | --- | --- | --- |
 | `rules` | `src/model/`, `src/level/`, `tests/rules/` | How weight travels, the plan, the level's rules and its words |
-| `world` | `src/view/`, `src/ui/`, `src/window_wall_game.gd`, `scenes/`, `shaders/`, `tests/scenes/`, `tests/playthrough/` | Everything seen and touched |
+| `world` | `src/view/`, `src/ui/`, `src/window_wall_game.gd`, `scenes/`, `shaders/`, `assets/`, `tests/scenes/`, `tests/playthrough/` | Everything seen and touched |
 | `content` | `shared/` | The features list, and game data later |
 | `tooling` | `scripts/`, `tools/`, `.github/`, `docs/`, `changelog.d/`, `addons/`, and files at the top level, including `project.godot` | Checks, CI, conventions, engine settings |
 

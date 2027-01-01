@@ -1,6 +1,6 @@
 class_name WindView
 extends Node3D
-## A gust you can see: pale streaks racing past the wall.
+## A gust you can see: chalk streaks racing past the wall.
 
 const STREAKS := 26
 
@@ -12,7 +12,7 @@ func _init() -> void:
 	var material := StandardMaterial3D.new()
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.albedo_color = Color(1, 1, 1, 0.5)
+	material.albedo_color = Color(Blueprint.CHALK, 0.6)
 	for index in STREAKS:
 		var streak := MeshInstance3D.new()
 		var box := BoxMesh.new()

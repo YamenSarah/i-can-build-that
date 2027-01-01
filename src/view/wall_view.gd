@@ -11,7 +11,7 @@ signal gust_over
 ## The window cracks once the wood above it has come down this far, in inches.
 const CRACK_AT := 3.0
 const TRACED := Color(0.95, 0.40, 0.05)
-const ASKED := Color(0.16, 0.45, 0.95)
+const ASKED := Color(0.25, 0.62, 1.0)
 const GUST_SECONDS := 2.4
 
 var site: WallSite
@@ -26,7 +26,7 @@ var frame := Node3D.new()
 
 var _lumber: Dictionary[StringName, LumberMesh] = {}
 var _spots := Node3D.new()
-var _spot_material := StandardMaterial3D.new()
+var _spot_materials: Array[ShaderMaterial] = []
 var _asked_label := Label3D.new()
 ## Holds the window, which leans with the wall but is not laid down with it.
 var _leaning := Node3D.new()
@@ -48,9 +48,6 @@ func _init(wall_site: WallSite, roof_view: RoofView = null) -> void:
 	site = wall_site
 	roof = roof_view
 	window = WindowUnit.new(site.plan)
-	_spot_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	_spot_material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	_spot_material.albedo_color = Color(0.2, 0.6, 1.0, 0.4)
 	add_child(frame)
 	add_child(_leaning)
 	_leaning.add_child(window)
@@ -63,11 +60,12 @@ func _init(wall_site: WallSite, roof_view: RoofView = null) -> void:
 	weight.setup(self)
 	weight.visible = false
 	_asked_label.text = "?"
-	_asked_label.font_size = 160
+	_asked_label.font = Blueprint.LETTERING
+	_asked_label.font_size = 200
 	_asked_label.pixel_size = 0.0022
 	_asked_label.outline_size = 40
 	_asked_label.modulate = Color.WHITE
-	_asked_label.outline_modulate = Color(0.10, 0.35, 0.75)
+	_asked_label.outline_modulate = Blueprint.PAPER
 	_asked_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	_asked_label.no_depth_test = true
 	_asked_label.visible = false
@@ -163,10 +161,12 @@ func _place_frame() -> void:
 		roof.sideways = sin(_lean) * site.plan.plate_top() * LumberMesh.INCH
 
 
+## Draw the places a piece could go. They brighten and dim, to ask for a tap.
 func show_spots(spots: Dictionary[StringName, WallPart]) -> void:
 	for child in _spots.get_children():
 		child.queue_free()
 	spot_boxes.clear()
+	_spot_materials.clear()
 	for id in spots:
 		var bounds := LumberMesh.box_of(site.plan, spots[id])
 		spot_boxes[id] = bounds
@@ -175,7 +175,10 @@ func show_spots(spots: Dictionary[StringName, WallPart]) -> void:
 		box.size = bounds.size + Vector3.ONE * 0.004
 		ghost.mesh = box
 		ghost.position = bounds.get_center()
-		ghost.material_override = _spot_material
+		var material := Blueprint.lumber(box.size, 0.0, LumberMesh.SEE_THROUGH)
+		material.set_shader_parameter(&"built", 0.0)
+		ghost.material_override = material
+		_spot_materials.append(material)
 		ghost.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_spots.add_child(ghost)
 
@@ -246,7 +249,8 @@ func _update_glow() -> void:
 func _process(delta: float) -> void:
 	_time += delta
 	_place_frame()
-	_spot_material.albedo_color.a = 0.38 + 0.14 * sin(_time * 4.0)
+	for material in _spot_materials:
+		material.set_shader_parameter(&"beckon", 0.50 + 0.28 * sin(_time * 4.0))
 	if _asked_label.visible and _lumber.has(_asked):
 		_lumber[_asked].set_mark(ASKED, 0.6 + 0.25 * sin(_time * 5.0))
 	if roof:
