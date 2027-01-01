@@ -69,10 +69,10 @@ func test_lengths_that_do_not_divide_evenly_round_up() -> void:
 	assert_str(count.steps[1]).contains("6.25, rounded up to 7")
 
 
-func test_the_base_and_floor_counts_match_the_drawing() -> void:
+func test_counts_match_what_the_stages_build() -> void:
 	var plan := FloorPlan.new(OfficeSizes.WIDTH, OfficeSizes.DEPTH)
 	var totals := {}
-	for stage: StringName in [&"base", &"floor"]:
+	for stage: StringName in [&"base", &"floor", &"bracing", &"roof"]:
 		for count in MaterialList.for_stage(stage):
 			totals[count.id] = int(count.total)
 	assert_int(totals[&"gravel"]).is_equal(ceili(plan.gravel_yards() * 2.0))
@@ -80,3 +80,8 @@ func test_the_base_and_floor_counts_match_the_drawing() -> void:
 	assert_int(totals[&"joists"]).is_equal(plan.joist_count())
 	assert_int(totals[&"floor_sheets"]).is_equal(plan.sheets().size())
 	assert_int(totals[&"floor_foam"]).is_equal(plan.joist_count() - 1)
+	assert_int(totals[&"wall_panels"]).is_equal(BracingSite.new().spots.size())
+	var roof: RoofFrame = auto_free(RoofFrame.new())
+	assert_int(totals[&"rafters"]).is_equal(roof.rafters.size())
+	assert_int(totals[&"clips"]).is_equal(roof.clips.size())
+	assert_int(totals[&"roof_sheets"]).is_equal(roof.sheets.size())

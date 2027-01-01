@@ -6,8 +6,6 @@ extends RefCounted
 const SHEET := 32.0
 const STUD_SPACING := 16.0
 const FOOT := 12.0
-## How far the roof reaches past the walls.
-const OVERHANG := 12.0
 
 
 static func for_stage(stage: StringName) -> Array[MaterialCount]:
@@ -50,9 +48,7 @@ static func wall_area() -> float:
 
 
 static func roof_area() -> float:
-	var rise := OfficeSizes.FRONT_TOP - OfficeSizes.BACK_TOP
-	var slope := Vector2(OfficeSizes.DEPTH, rise).length() + OVERHANG * 2.0
-	return roundf(slope * (OfficeSizes.WIDTH + OVERHANG * 2.0) / 144.0)
+	return roundf(RafterShape.long() * OfficeSizes.WIDTH / 144.0)
 
 
 ## The walls' length without the doorway, in feet.
