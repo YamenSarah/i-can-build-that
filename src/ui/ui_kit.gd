@@ -58,3 +58,17 @@ static func label(text: String, size: int, color := CHALK, lettered := false) ->
 	if lettered:
 		made.add_theme_font_override("font", Blueprint.LETTERING)
 	return made
+
+
+## Room to leave around the edges, clear of the notch and the home bar on phones.
+static func safe_margins(viewport: Viewport, least := Vector2(16, 14)) -> Dictionary:
+	var margins := {"left": least.x, "top": least.y, "right": least.x, "bottom": least.y}
+	if OS.has_feature("mobile"):
+		var safe := Rect2(DisplayServer.get_display_safe_area())
+		var screen := Vector2(DisplayServer.window_get_size())
+		var scale := viewport.get_visible_rect().size / screen
+		margins.left = maxf(margins.left, safe.position.x * scale.x)
+		margins.top = maxf(margins.top, safe.position.y * scale.y)
+		margins.right = maxf(margins.right, (screen.x - safe.end.x) * scale.x)
+		margins.bottom = maxf(margins.bottom, (screen.y - safe.end.y) * scale.y)
+	return margins

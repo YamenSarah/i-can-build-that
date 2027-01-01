@@ -19,6 +19,11 @@ const SOUNDS: Dictionary[StringName, AudioStream] = {
 	&"wrong": preload("res://sounds/wrong.wav"),
 	&"goal": preload("res://sounds/goal.wav"),
 	&"passed": preload("res://sounds/passed.wav"),
+	&"rake": preload("res://sounds/rake.wav"),
+	&"tamp": preload("res://sounds/tamp.wav"),
+	&"rain": preload("res://sounds/rain.wav"),
+	&"drill": preload("res://sounds/drill.wav"),
+	&"glue": preload("res://sounds/glue.wav"),
 }
 const PLAYERS := 6
 
@@ -36,6 +41,12 @@ func _ready() -> void:
 		player.volume_db = -6.0
 		add_child(player)
 		_players.append(player)
+
+
+func stop(sound: StringName) -> void:
+	for player in _players:
+		if player.playing and player.stream == SOUNDS[sound]:
+			player.stop()
 
 
 func play(sound: StringName, pitch := 1.0) -> void:

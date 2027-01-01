@@ -30,6 +30,8 @@ var wants_stroke: Callable
 var yaw := deg_to_rad(-22.0)
 var pitch := deg_to_rad(9.0)
 var distance := 5.0
+## How close the player can zoom. Going to a close-up allows at least that much.
+var nearest := NEAREST
 
 var _pressed_at := Vector2.INF
 var _dragging := false
@@ -131,6 +133,7 @@ func go_to(
 ) -> void:
 	yaw += facing - wall_facing
 	facing = wall_facing
+	nearest = minf(NEAREST, new_distance)
 	_travel = _new_glide(_travel)
 	_travel.tween_property(self, "focus", spot, seconds)
 	_travel.parallel().tween_method(func(_along: float) -> void: _place(), 0.0, 1.0, seconds)
@@ -173,7 +176,7 @@ func orbit(pixels: Vector2) -> void:
 
 func zoom(factor: float) -> void:
 	_stop_swing()
-	distance = clampf(distance * factor, NEAREST, FARTHEST)
+	distance = clampf(distance * factor, nearest, FARTHEST)
 	_ease_inside_limit()
 	_place()
 
