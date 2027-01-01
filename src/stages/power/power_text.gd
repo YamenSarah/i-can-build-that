@@ -109,8 +109,6 @@ static func cable_length(job: PowerJob) -> String:
 ## The orange button, for the phases that have one.
 static func main_button(job: PowerJob) -> String:
 	match job.phase:
-		PowerJob.Phase.CABLE:
-			return "Hold to pull"
 		PowerJob.Phase.WIRE:
 			return "Breaker off" if job.breaker_on else "Breaker on"
 		PowerJob.Phase.LIGHT:
@@ -167,7 +165,7 @@ static func _drill(job: PowerJob) -> String:
 static func _cable(job: PowerJob) -> String:
 	var spare := job.run.spare()
 	if spare <= 0.0:
-		return "Hold the button to pull cable through. Let go when there's enough sticking out of the box."
+		return "Press and hold anywhere to pull cable through. Let go when there's enough sticking out of the box."
 	if spare < StudRun.ENOUGH:
 		return "Could you hold that with pliers and wrap it around a screw? Pull a little more."
 	if spare > StudRun.TOO_MUCH:

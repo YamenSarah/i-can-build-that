@@ -10,7 +10,7 @@ const DEPTH := 3.5
 const HOLE := 0.75
 ## Wood that has to be left between the hole and either face, or a steel plate instead.
 const SAFE := 1.25
-## Taps this close to the middle follow the pencil line.
+## Taps this close to the middle count as the middle, because a finger is wide.
 const GUIDE := 0.35
 ## Inches of cable from the breaker box to the outlet box.
 const LENGTH := 78.0

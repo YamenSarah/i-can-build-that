@@ -2,12 +2,13 @@ class_name WeatherText
 extends RefCounted
 ## Every word stage 6 says. A working builder should review these.
 
+## In the order of the buttons, which must not give away the order they go on.
 const LAYER_NAMES: Dictionary[Flashing.Layer, String] = {
-	Flashing.Layer.SILL: "Sill pan",
 	Flashing.Layer.WINDOW: "Window",
-	Flashing.Layer.SIDES: "Side tape",
 	Flashing.Layer.HEAD: "Top tape",
+	Flashing.Layer.SILL: "Sill pan",
 	Flashing.Layer.FLAP: "Wrap flap",
+	Flashing.Layer.SIDES: "Side tape",
 }
 const CUT_NAMES: Dictionary[ShingleRoof.Cut, String] = {
 	ShingleRoof.Cut.WHOLE: "Start whole",
