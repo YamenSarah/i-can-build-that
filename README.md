@@ -2,7 +2,7 @@
 
 A home-building game where you build from finished plans and find out why each piece is there. It is for curious adults, would-be DIYers and teens.
 
-The first playable piece is the **window wall** of a small backyard office. You frame the wall from the plan, set the roof on it, watch it fail, and work out the fix.
+The first build is a small backyard office, in nine stages from bare ground to furniture. The first playable piece is the **window wall**, which is part of stage 3. You frame the wall from the plan, set the roof on it, watch it fail, and work out the fix.
 
 ## Play it
 
@@ -24,14 +24,16 @@ The first playable piece is the **window wall** of a small backyard office. You 
 | Folder | What is there |
 |---|---|
 | `src/model` | How weight travels through wood. No graphics. |
-| `src/level` | The plan, the level's rules, and every word it says. No graphics. |
+| `src/level` | Plans and rules that stages share. No graphics. |
+| `src/game` | Runs the stages in order and hands each one what the last left behind |
+| `src/stages` | One folder per stage: its rules, its words and its 3D. See [docs/stages.md](docs/stages.md). |
 | `src/view`, `src/ui`, `shaders` | The 3D walls, people, camera, weight view, buttons and sound |
 | `sounds` | Made from scratch by `tools/make_sounds.py`; edit that, not the files |
 | `tests` | Rules, scenes and a full playthrough |
 | `scripts`, `tools` | Checks, tests and screenshots |
 | `shared`, `changelog.d` | The features list, and one note per change |
 
-All sizes are real, in inches. The strength and roof numbers are simplified for teaching and are not engineering values. A working builder should review `src/level/wall_plan.gd` and `window_wall_text.gd`.
+All sizes are real, in inches. The strength and roof numbers are simplified for teaching and are not engineering values. A working builder should review `src/level/wall_plan.gd` and `src/stages/walls/window_wall_text.gd`.
 
 ## Tests
 
