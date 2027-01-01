@@ -7,7 +7,7 @@ signal tapped(screen_position: Vector2)
 signal pressed(screen_position: Vector2)
 signal stroke_started(screen_position: Vector2)
 signal stroke_moved(screen_position: Vector2)
-## Comes after every stroke_started, even if the player leaves the window.
+## Comes after every stroke_started, even if a second finger lands or the player leaves.
 signal stroke_ended(screen_position: Vector2)
 
 const TAP_SLOP := 12.0
@@ -59,6 +59,10 @@ func _fit_screen() -> void:
 ## Follow a stroke here, before the buttons see it, so that it also ends over one of them.
 func _input(event: InputEvent) -> void:
 	if _stroke_at == Vector2.INF:
+		return
+	var touch := event as InputEventScreenTouch
+	if touch and (touch.canceled or (touch.pressed and touch.index > 0)):
+		_end_stroke()
 		return
 	var button := event as InputEventMouseButton
 	if event is InputEventMouseMotion:
