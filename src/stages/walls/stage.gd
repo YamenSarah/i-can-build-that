@@ -1,22 +1,17 @@
-class_name WindowWallGame
-extends Node3D
-## Connects the level's rules to the 3D walls, the camera, the buttons and the sounds.
+class_name WallsStage
+extends Stage
+## Stage 3, the window wall: connects its rules to the 3D walls, the camera and the buttons.
 
 ## Where the side wall stands: along the left edge of the front wall, facing left.
 const SIDE_AT := Vector3(-46.25 * LumberMesh.INCH, 0.0, -41.75 * LumberMesh.INCH)
 const SIDE_FACING := -PI / 2.0
 
-var level: WindowWallLevel
+var level := WindowWallLevel.new()
 var tool := WallSite.Tool.STUD
 ## The wall the player is working on.
 var wall: WallView
-var camera := OrbitCamera.new()
-var hud := Hud.new()
-var sounds := SiteSounds.new()
+var back_wall: BackWall
 
-var _ground := SiteView.new()
-## Everything that a restart throws away.
-var _stage: Node3D
 var _sizes: Dimensions
 var _front: WallView
 var _side: WallView
@@ -31,60 +26,29 @@ var _had_gun := false
 var _clock := 0.0
 
 
-func _ready() -> void:
-	add_child(_ground)
-	add_child(camera)
-	add_child(hud)
-	add_child(sounds)
-	camera.tapped.connect(tap)
-	camera.pressed.connect(tap_nail)
-	hud.skip_pressed.connect(_skip_to_nailing)
-	hud.tool_chosen.connect(choose_tool)
-	hud.roof_pressed.connect(_use_roof_button)
-	hud.rewind_pressed.connect(func() -> void: level.rewind())
-	hud.next_pressed.connect(func() -> void: level.move_on())
-	hud.weight_toggled.connect(func(_on: bool) -> void: _show_weight())
-	hud.sound_toggled.connect(func(on: bool) -> void: sounds.muted = not on)
-	hud.restart_pressed.connect(start)
-	start()
-
-
 func _process(delta: float) -> void:
 	_clock += delta
 
 
-func start() -> void:
-	if _stage:
-		# It lasts until the end of the frame, and must not redraw the back wall meanwhile.
-		_stage.process_mode = Node.PROCESS_MODE_DISABLED
-		_stage.queue_free()
-		camera.go_to(Vector3(0.0, 1.38, -0.1), 0.0, deg_to_rad(-22.0), 5.0)
-	_side = null
-	_neighborhood = null
-	_inspector = null
-	_nailing = null
-	_waiting = false
-	_wind = null
-	_had_gun = false
-	camera.held_still = false
-	_stage = Node3D.new()
-	add_child(_stage)
-	level = WindowWallLevel.new()
-	tool = WallSite.Tool.STUD
-	_front = WallView.new(level.front, RoofView.new(level.front.plan, 84.0, 78.0, false))
-	_front.roof.built_changed.connect(_ground.office.show_back_wall)
-	_ground.office.show_back_wall(0.0)
+func begin() -> void:
+	camera.go_to(Vector3(0.0, 1.38, -0.1), 0.0, deg_to_rad(-22.0), 5.0)
+	back_wall = BackWall.new(OfficeSizes.WIDTH, OfficeSizes.DEPTH, OfficeSizes.BACK_TOP)
+	add_child(back_wall)
+	_front = WallView.new(
+		level.front, RoofView.new(level.front.plan, OfficeSizes.DEPTH, OfficeSizes.BACK_TOP, false)
+	)
+	_front.roof.built_changed.connect(back_wall.show_built)
 	_add_wall(_front)
 	_sizes = Dimensions.new(level.front.plan)
-	_stage.add_child(_sizes)
+	add_child(_sizes)
 	wall = _front
 	level.changed.connect(_on_level_changed)
 	level.happened.connect(_on_happened)
 	_refresh()
 
 
-func choose_tool(new_tool: WallSite.Tool) -> void:
-	tool = new_tool
+func choose_tool(id: StringName) -> void:
+	tool = WindowWallText.TOOL_IDS.find_key(id)
 	_refresh()
 
 
@@ -103,26 +67,57 @@ func tap(at: Vector2) -> void:
 
 
 ## Hit or fire a nail. This answers the moment the finger lands, so a beat feels right.
-func tap_nail(at: Vector2) -> void:
+func press(at: Vector2) -> void:
 	if level.is_nailing():
 		var spot := _nailing.plate_point(camera, at)
 		level.tap_nail(spot.x, spot.y, _clock, tool == WallSite.Tool.NAIL_GUN)
 
 
-func _use_roof_button() -> void:
+func test() -> void:
 	if level.phase == WindowWallLevel.Phase.NAIL:
 		level.nail_or_test()
 	else:
 		level.set_roof()
 
 
-func _skip_to_nailing() -> void:
-	start()
+func rewind() -> void:
+	level.rewind()
+
+
+func next() -> void:
+	if level.phase == WindowWallLevel.Phase.DONE:
+		finish(
+			{
+				"front_left_out": _left_out(level.front),
+				"side_left_out": _left_out(level.side),
+			}
+		)
+	else:
+		level.move_on()
+
+
+func show_flow(_on: bool) -> void:
+	_show_weight()
+
+
+## Skip the framing, for trying out the nailing.
+func shortcut() -> void:
 	level.skip_to_nailing()
 
 
+## Pieces that belong in a wall but that the player pulled and left out.
+func _left_out(site: WallSite) -> Array[String]:
+	var found: Array[String] = []
+	if not site.beam():
+		found.append(String(WallPlan.BEAM))
+	for id in site.plan.spots:
+		if site.plan.spots[id][0] != WallPart.Kind.WINDOW_POST and not site.parts.has(id):
+			found.append(String(id))
+	return found
+
+
 func _add_wall(view: WallView) -> void:
-	_stage.add_child(view)
+	add_child(view)
 	view.roof_landed.connect(func() -> void: sounds.play(&"roof"))
 	view.weight_applied.connect(_on_weight_applied.bind(view))
 	view.glass_broke.connect(func() -> void: sounds.play(&"glass"))
@@ -247,8 +242,8 @@ func _show_phase() -> void:
 			_front.frame.add_child(_nailing)
 			_front.gust_over.connect(_on_gust_over)
 			_wind = WindView.new()
-			_stage.add_child(_wind)
-			_stage.add_child(NailingView.blocks())
+			add_child(_wind)
+			add_child(NailingView.blocks())
 			_look_at_front()
 		WindowWallLevel.Phase.SIDE:
 			_side = WallView.new(level.side)
@@ -261,7 +256,7 @@ func _show_phase() -> void:
 			camera.go_to(Vector3(-1.2, 1.5, -1.05), SIDE_FACING, deg_to_rad(24.0), 5.2)
 		WindowWallLevel.Phase.CREW:
 			_neighborhood = NeighborhoodView.new(level.door)
-			_stage.add_child(_neighborhood)
+			add_child(_neighborhood)
 			var first := _neighborhood.first()
 			first.roof_landed.connect(func() -> void: sounds.play(&"roof"))
 			first.weight_applied.connect(_on_weight_applied.bind(first))
@@ -274,7 +269,7 @@ func _show_phase() -> void:
 			if not _inspector:
 				_inspector = PersonView.new(Color(0.93, 0.93, 0.90), Color.WHITE, true)
 				_inspector.stand_at(Vector3(1.6, -0.26, 0.35), -1.9)
-				_stage.add_child(_inspector)
+				add_child(_inspector)
 			wall = _front
 			camera.go_to(Vector3(0.15, 1.6, 0.0), 0.0, deg_to_rad(-14.0), 5.4)
 		WindowWallLevel.Phase.DONE:
@@ -322,15 +317,43 @@ func _refresh() -> void:
 		_front.show_trace(level.trace.asked, level.trace.path)
 	else:
 		_front.show_trace(&"", [])
-	hud.refresh(level, tool)
+	_write_hud()
 	if _waiting:
 		hud.wait_with("Here it comes.")
 	_show_weight()
 
 
+func _write_hud() -> void:
+	hud.set_message(WindowWallText.message(level))
+	hud.set_goals(WindowWallText.goals(level))
+	var choices: Array[ToolChoice] = []
+	for each in WallSite.Tool.values() as Array[WallSite.Tool]:
+		if each in level.tools():
+			var needs_spot := not (
+				each in [WallSite.Tool.PULL, WallSite.Tool.HAMMER, WallSite.Tool.NAIL_GUN]
+			)
+			var usable := not needs_spot or not level.spots_for(each).is_empty()
+			usable = usable and not level.site().is_broken()
+			choices.append(
+				ToolChoice.make(
+					WindowWallText.TOOL_IDS[each], WindowWallText.TOOL_NAMES[each], usable
+				)
+			)
+	hud.set_tools(choices, WindowWallText.TOOL_IDS[tool])
+	hud.set_main(WindowWallText.roof_button(level) if level.can_use_roof_button() else "")
+	var is_done := level.phase == WindowWallLevel.Phase.DONE
+	hud.set_next(WindowWallText.next_button(level) if level.can_move_on() or is_done else "")
+	hud.set_rewind(not choices.is_empty(), level.can_rewind())
+	# Seeing the answer would spoil the inspector's question.
+	var spoils := level.is_tracing() and not level.trace.is_finished()
+	hud.set_flow("Weight view", not spoils and not level.is_nailing())
+	hud.set_notes(WindowWallText.notes(level.phase), WindowWallText.NOTHING_YET)
+	hud.set_shortcut("Skip to nailing" if level.phase < WindowWallLevel.Phase.NAIL else "")
+
+
 ## Weight view shows the wall being worked on. It stays off while the inspector waits.
 func _show_weight() -> void:
-	var on := hud.weight_button.button_pressed and not hud.weight_button.disabled
+	var on := hud.is_flow_on()
 	_front.set_weight_view(on and wall == _front)
 	if _side:
 		_side.set_weight_view(on and wall == _side)
