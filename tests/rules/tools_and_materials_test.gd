@@ -57,6 +57,12 @@ func test_each_sum_ends_with_its_answer_and_can_be_guessed() -> void:
 			assert_float(guesses[2]).is_greater(guesses[1])
 
 
+func test_nails_are_counted_by_stud_ends() -> void:
+	var steps := _count(&"walls", &"nails").steps
+	assert_str(steps[-2]).contains("14 stud ends")
+	assert_str(steps[-1]).contains("28 nails")
+
+
 func test_lengths_that_do_not_divide_evenly_round_up() -> void:
 	var count := MaterialCount.make(&"x", "X", "stud", "studs").along(100.0, 16.0)
 	assert_float(count.total).is_equal(8.0)

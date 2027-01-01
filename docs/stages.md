@@ -76,7 +76,7 @@ An empty label hides a button. Set everything again after each change; it is che
 
 ## Tools and materials
 
-The chest and the stacks beside the office fill themselves from the stage's id. To change what is in them, edit `src/yard/tool_list.gd` (what each tool does in each stage) or `src/yard/material_list.gd` (the counts, worked out from `OfficeSizes`). When a tool in your tray is a real one, give its `ToolChoice` the id it has in `ToolList`, such as `&"hammer"`. Then picking it up from the chest chooses it in the tray. The stage is paused while the player is over there. Keep the space around `Yard.AT` clear.
+The chest and the stacks beside the office fill themselves from the stage's id. To change what is in them, edit `src/yard/tool_list.gd` (what each tool does in each stage) or `src/yard/material_list.gd` (the counts, worked out from `OfficeSizes`). When a tool in your tray is a real one, give its `ToolChoice` the id it has in `ToolList`, such as `&"hammer"`. Then picking it up from the chest chooses it in the tray. The stage is paused while the player is over there, so time things with `_process` or the stage's own tweens. `get_tree().create_timer()` keeps running. Keep the space around `Yard.AT` clear.
 
 ## Handing on the building
 

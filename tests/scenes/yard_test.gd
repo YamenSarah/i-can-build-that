@@ -39,6 +39,28 @@ func test_the_chest_on_site_can_be_tapped() -> void:
 	assert_bool(yard.is_open).is_true()
 
 
+func test_the_chest_cannot_be_tapped_through_the_office() -> void:
+	var chest := yard.chest.global_transform * yard.chest.outline().get_center()
+	var through := Vector3(0, 1.2, -1.0)
+	var eye := through + (through - chest).normalized() * 4.0
+	game.camera.look_at_from_position(eye, chest)
+	var at := game.camera.unproject_position(chest)
+	assert_bool(yard.is_tapped(game.camera, at)).is_false()
+
+
+func test_opening_on_an_upright_phone_starts_from_the_same_view() -> void:
+	var window := get_window()
+	var old_size := window.size
+	window.size = Vector2i(390, 664)
+	await await_idle_frame()
+	var corner := Vector3(1.2, 2.4, 0)
+	var before := game.camera.unproject_position(corner)
+	game.open_yard()
+	assert_vector(yard.camera.unproject_position(corner)).is_equal_approx(before, Vector2.ONE)
+	window.size = old_size
+	await await_idle_frame()
+
+
 func test_opening_pauses_the_stage_and_closing_gives_the_same_view_back() -> void:
 	var before := game.camera.global_transform
 	game.hud.yard_pressed.emit()

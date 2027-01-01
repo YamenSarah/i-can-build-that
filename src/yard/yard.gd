@@ -9,6 +9,10 @@ signal closed
 signal tool_taken(id: StringName)
 
 const AT := Vector3(-3.4, Dimensions.GROUND * LumberMesh.INCH, -3.2)
+## Around the office, in meters, so taps on it are not taken for taps on what is behind it.
+const OFFICE := AABB(
+	Vector3(-62, -12, -98) * LumberMesh.INCH, Vector3(124, 130, 112) * LumberMesh.INCH
+)
 const MATERIALS_AT := Vector3(-3.4, 0.0, 0.0)
 const STACK_GAP := 1.15
 const SWING := 0.9
@@ -87,12 +91,25 @@ func is_tapped(view: Camera3D, at: Vector2) -> bool:
 		return false
 	var from := global_transform.affine_inverse() * view.project_ray_origin(at)
 	var along := global_basis.inverse() * view.project_ray_normal(at)
-	if chest.outline().intersects_ray(from, along) != null:
-		return true
+	var office := global_transform.affine_inverse() * OFFICE
+	var wall: Variant = office.intersects_ray(from, along)
+	var spaces: Array[AABB] = [chest.outline()]
 	for stack in stacks:
-		if (stack.transform * stack.outline()).intersects_ray(from, along) != null:
+		spaces.append(stack.transform * stack.outline())
+	for space in spaces:
+		var hit: Variant = space.intersects_ray(from, along)
+		# The office comes first when it stands in front.
+		if hit != null and (wall == null or from.distance_to(hit) < from.distance_to(wall)):
 			return true
 	return false
+
+
+## The up and down angle a camera sees, whichever way it fits the screen.
+func _tall_fov(view: Camera3D) -> float:
+	if view.keep_aspect == Camera3D.KEEP_HEIGHT:
+		return view.fov
+	var screen := get_viewport().get_visible_rect().size
+	return rad_to_deg(2.0 * atan(tan(deg_to_rad(view.fov) / 2.0) * screen.y / screen.x))
 
 
 func open(from: Camera3D, can_use: Array[StringName] = []) -> void:
@@ -102,8 +119,8 @@ func open(from: Camera3D, can_use: Array[StringName] = []) -> void:
 	usable = can_use
 	_from = from
 	camera.global_transform = from.global_transform
-	camera.keep_aspect = from.keep_aspect
-	camera.fov = from.fov
+	camera.keep_aspect = Camera3D.KEEP_HEIGHT
+	camera.fov = _tall_fov(from)
 	camera.current = true
 	panel.visible = true
 	if _unseen:
@@ -124,7 +141,7 @@ func close() -> void:
 	put_back()
 	_stop_sum()
 	panel.visible = false
-	_swing_to(_from.global_transform, _from.fov, _from.make_current)
+	_swing_to(_from.global_transform, _tall_fov(_from), _from.make_current)
 	closed.emit()
 
 
@@ -298,7 +315,6 @@ func _view() -> Transform3D:
 		wide = STACK_GAP * maxf(stacks.size(), 2)
 		tall = 1.3
 		middle = MATERIALS_AT + Vector3(0, 0.45, 0)
-	camera.keep_aspect = Camera3D.KEEP_HEIGHT
 	var free := panel.free_space()
 	var screen := get_viewport().get_visible_rect().size
 	var half := tan(deg_to_rad(FOV) / 2.0)

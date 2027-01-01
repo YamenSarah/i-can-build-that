@@ -108,6 +108,8 @@ static func _floor_foam() -> MaterialCount:
 
 static func _nails() -> MaterialCount:
 	var count := _row(&"nails", "Nails for the back wall studs", "stud")
+	count.unit = "end"
+	count.units = "stud ends"
 	count.times(2, "ends")
 	count.unit = "nail"
 	count.units = "nails"
