@@ -132,6 +132,16 @@ func _difference(a: Image, b: Image) -> float:
 	return total / (SMALL.x * SMALL.y * 3.0)
 
 
+## Hold until the bubble is in the middle.
+func _raise(wall_name: StringName) -> void:
+	var raising := game.raising.level
+	raising.choose(wall_name)
+	game.stroke_started(Vector2(640, 360))
+	while raising.raising.state == RaiseJob.State.LIFTING and not raising.raising.is_plumb():
+		await await_idle_frame()
+	game.stroke_ended(Vector2(640, 360))
+
+
 func test_a_player_can_finish_the_level() -> void:
 	game = StageSteps.open(self, &"walls") as WallsStage
 	await await_idle_frame()
@@ -203,6 +213,16 @@ func test_a_player_can_finish_the_level() -> void:
 	game.hud.next_button.pressed.emit()
 	_trace([&"sill", game.level.trace.asked, &"bottom_plate"])
 	await _go_on(WindowWallLevel.Phase.DONE)
+
+	# Cut the door's pieces and raise the other walls.
+	game.hud.next_button.pressed.emit()
+	for length: float in [78.5, 37.0]:
+		game.raising.level.move_mark(length)
+		game.hud.main_button.pressed.emit()
+		game.hud.next_button.pressed.emit()
+	for wall_name: StringName in [&"left", &"back", &"right"]:
+		await _raise(wall_name)
+	game.raising.level.cut_doorway()
 
 	# Hand the walls on to the next stage, without the stud that was left out.
 	var build := game.get_parent() as BuildGame
