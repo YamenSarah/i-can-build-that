@@ -36,6 +36,7 @@ func begin() -> void:
 	_labels = Node3D.new()
 	add_child(_labels)
 	_label_sides()
+	_light_the_wall()
 	for index in StudRun.STUDS:
 		_screws.append(_screw())
 	job.happened.connect(_on_happened)
@@ -212,7 +213,8 @@ func _look_at_work(seconds := OrbitCamera.GLIDE) -> void:
 				_look(Vector3(-16, 24, WallWiring.BACK), 20.0, 1.5 * back, 10.0, seconds)
 				return
 			var side := Vector3(WallWiring.stud_x(next_stud()) + 0.75, 18.0, WallWiring.BACK)
-			_look(side, 68.0, 0.42, 8.0, seconds)
+			# From inside the bay, because the corner hides part of the first stud.
+			_look(side, 79.0, 0.34, 8.0, seconds)
 		PowerJob.Phase.CABLE:
 			_look(Vector3(-8, 22, WallWiring.BACK), 24.0, 1.45 * back, 12.0, seconds)
 		PowerJob.Phase.WIRE:
@@ -232,12 +234,41 @@ func _look(at: Vector3, turn: float, away: float, above: float, seconds: float) 
 func _label_sides() -> void:
 	for side: float in [-1.0, 1.0]:
 		var label := Blueprint.words("room" if side > 0.0 else "outside", 0.012)
-		label.position = Vector3(0, 4.6, side * 1.75) * INCH
+		label.position = Vector3(0, 2.3, side * 2.65) * INCH
 		label.rotation.y = PI / 2.0
 		label.no_depth_test = true
 		label.outline_size = 24
 		label.outline_modulate = Blueprint.PAPER
 		_labels.add_child(label)
+	var edges := PackedVector3Array()
+	for side: float in [-1.75, 1.75]:
+		edges.append(Vector3(0, -9, side) * INCH)
+		edges.append(Vector3(0, 9, side) * INCH)
+	var outline := Blueprint.lines(edges, 0.002)
+	((outline.multimesh.mesh as BoxMesh).material as StandardMaterial3D).no_depth_test = true
+	_labels.add_child(outline)
+
+
+## The studs and the panels behind them are the same wood. Shade the panels and bring a work
+## light, so the studs stand out.
+func _light_the_wall() -> void:
+	var sheet := QuadMesh.new()
+	sheet.size = Vector2(OfficeSizes.WIDTH - 1.0, OfficeSizes.BACK_TOP - 4.0) * INCH
+	var shade := Blueprint.ink(Color(Blueprint.PAPER, 0.72))
+	shade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sheet.material = shade
+	var node := MeshInstance3D.new()
+	node.name = "Shade"
+	node.mesh = sheet
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.position = Vector3(0, OfficeSizes.BACK_TOP / 2.0, WallWiring.BACK - 1.6) * INCH
+	add_child(node)
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(10, 50, WallWiring.BACK + 50.0) * INCH
+	lamp.light_color = Color("fff1d6")
+	lamp.light_energy = 1.1
+	lamp.omni_range = 4.0
+	add_child(lamp)
 
 
 func _screw() -> MeshInstance3D:
