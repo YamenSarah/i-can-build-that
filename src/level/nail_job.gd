@@ -53,11 +53,26 @@ var has_gun := false
 var fired := 0
 ## Good nails in a row, without a bent, split or missed one.
 var streak := 0
+## Half the size of the face being nailed, across the line of joints.
+var half_depth := PLATE_HALF_DEPTH
+var enough := ENOUGH
 
 var _last_blow := -INF
 
 
-func _init(site: WallSite) -> void:
+## Nailing into the ends of pieces that are not part of a wall, such as floor joists.
+static func at_points(xs: Array[float], face_half_depth: float) -> NailJob:
+	var job := NailJob.new()
+	job.centers = xs
+	for index in xs.size():
+		job.joints.append(StringName("joint_%d" % index))
+	job.half_depth = face_half_depth
+	return job
+
+
+func _init(site: WallSite = null) -> void:
+	if not site:
+		return
 	var studs: Array[WallPart] = []
 	for part: WallPart in site.parts.values():
 		if part.kind in [WallPart.Kind.STUD, WallPart.Kind.KING_STUD]:
@@ -82,7 +97,7 @@ func tap(x: float, z: float, seconds: float, with_gun := false) -> Hit:
 		return _blow(nail, seconds)
 	var joint := _nearest(x)
 	var at := Vector2(x - centers[joint], z)
-	if absf(z) > PLATE_HALF_DEPTH or absf(at.x) > REACH or good_nails(joint) >= MOST:
+	if absf(z) > half_depth or absf(at.x) > REACH or good_nails(joint) >= MOST:
 		return Hit.NOWHERE
 	nail = Nail.new()
 	nail.joint = joint
@@ -143,7 +158,7 @@ func loose() -> Dictionary[StringName, int]:
 	var found: Dictionary[StringName, int] = {}
 	for index in joints.size():
 		var good := good_nails(index)
-		if good < ENOUGH:
+		if good < enough:
 			found[joints[index]] = good
 	return found
 
@@ -152,7 +167,7 @@ func loose() -> Dictionary[StringName, int]:
 func go_to_first_loose() -> void:
 	current = 0
 	for index in joints.size():
-		if good_nails(index) < ENOUGH:
+		if good_nails(index) < enough:
 			current = index
 			return
 
@@ -204,7 +219,7 @@ func _nearest(x: float) -> int:
 func _fault_at(joint: int, at: Vector2) -> Fault:
 	if absf(at.x) > STUD_HALF_WIDTH:
 		return Fault.MISSED_STUD
-	if absf(at.y) > PLATE_HALF_DEPTH - EDGE:
+	if absf(at.y) > half_depth - EDGE:
 		return Fault.SPLIT
 	for other in nails:
 		if other.joint == joint and other.at.distance_to(at) < APART:

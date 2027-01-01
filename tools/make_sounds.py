@@ -86,6 +86,37 @@ def gust(rng, seconds):
     return out
 
 
+def shower(rng, seconds):
+    """Rain: bright, steady noise with single drops in it."""
+    out = [value * math.sin(math.pi * index / (RATE * seconds)) ** 0.5
+           for index, value in enumerate(noise(rng, seconds, 0, 0.55))]
+    for _ in range(int(seconds * 45)):
+        drop = tone(rng.uniform(1400, 3600), 0.03, 150)
+        mix(out, drop, rng.uniform(0.1, seconds - 0.2), rng.uniform(0.1, 0.35))
+    return out
+
+
+def stones(rng, seconds, count):
+    """Small stones knocking together, thickest in the middle."""
+    out = silence(seconds)
+    for _ in range(count):
+        at = seconds * (rng.random() + rng.random()) / 2 * 0.85
+        click = mix(noise(rng, 0.03, 130, 0.85), tone(rng.uniform(900, 2600), 0.02, 200), gain=0.4)
+        mix(out, click, at, rng.uniform(0.2, 0.8))
+    return out
+
+
+def motor(seconds):
+    """A drill driver slowing down as the screw bites."""
+    out, phase = [], 0.0
+    count = int(RATE * seconds)
+    for index in range(count):
+        along = index / count
+        phase += 2 * math.pi * (190 - 60 * along) / RATE
+        out.append(sum(math.sin(phase * times) / times for times in (1, 2, 3, 5)) * (0.7 + 0.3 * along))
+    return out
+
+
 def chime(notes, gap, decay=6.0):
     out = []
     for index, freq in enumerate(notes):
@@ -134,6 +165,12 @@ def main():
     save("wrong", tone(170, 0.25, 12, 130, ((1, 0.8), (2, 0.2))))
     save("goal", chime([523.25, 659.25, 783.99], 0.1))
     save("passed", chime([523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5], 0.13, 4.5))
+    save("rake", stones(rng, 0.38, 60))
+    thud = tone(95, 0.22, 20, 52, ((1, 1.0), (2.2, 0.2)))
+    save("tamp", mix(thud, stones(rng, 0.2, 22), 0.01, 0.5))
+    save("rain", shower(rng, 2.5))
+    save("drill", motor(1.5))
+    save("glue", noise(rng, 0.16, 14, 0.06))
 
 
 if __name__ == "__main__":
