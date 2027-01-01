@@ -1,12 +1,11 @@
 extends GdUnitTestSuite
 ## The camera gets to the next wall whatever the player or the device does.
 
-var game: WindowWallGame
+var game: WallsStage
 
 
 func before_test() -> void:
-	game = auto_free(load("res://scenes/window_wall.tscn").instantiate())
-	add_child(game)
+	game = StageSteps.open(self, &"walls") as WallsStage
 	await await_idle_frame()
 
 
@@ -55,7 +54,7 @@ func test_the_camera_arrives_even_when_frames_are_slow() -> void:
 
 
 func test_rewinding_a_nail_looks_back_at_its_stud() -> void:
-	game.hud.skip_pressed.emit()
+	game.hud.shortcut_pressed.emit()
 	var level := game.level
 	level.nail_or_test()
 	level.nail_or_test()

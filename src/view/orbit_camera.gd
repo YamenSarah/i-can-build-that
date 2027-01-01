@@ -5,6 +5,10 @@ extends Camera3D
 signal tapped(screen_position: Vector2)
 ## The moment a finger or the mouse button goes down. Only sent while held still.
 signal pressed(screen_position: Vector2)
+signal stroke_started(screen_position: Vector2)
+signal stroke_moved(screen_position: Vector2)
+## Comes after every stroke_started, even if the player leaves the window.
+signal stroke_ended(screen_position: Vector2)
 
 const TAP_SLOP := 12.0
 const YAW_LIMIT := deg_to_rad(80.0)
@@ -20,12 +24,17 @@ var focus := Vector3(0.0, 1.38, -0.1)
 var facing := 0.0
 ## Stops the player looking around, so quick taps never turn the view.
 var held_still := false
+## Asked with a position when a finger lands. If it says yes, the view stays put and the
+## stroke signals follow the finger until it lifts.
+var wants_stroke: Callable
 var yaw := deg_to_rad(-22.0)
 var pitch := deg_to_rad(9.0)
 var distance := 5.0
 
 var _pressed_at := Vector2.INF
 var _dragging := false
+## Where the stroke is now. Vector2.INF when there is none.
+var _stroke_at := Vector2.INF
 ## Carries the camera to the next wall, and always finishes.
 var _travel: Tween
 ## Swings to the best view of it, until the player takes over.
@@ -47,15 +56,56 @@ func _fit_screen() -> void:
 	fov = 44.0 if upright else 50.0
 
 
+## Follow a stroke here, before the buttons see it, so that it also ends over one of them.
+func _input(event: InputEvent) -> void:
+	if _stroke_at == Vector2.INF:
+		return
+	var button := event as InputEventMouseButton
+	if event is InputEventMouseMotion:
+		_stroke_at = event.position
+		stroke_moved.emit(_stroke_at)
+	elif button and button.button_index == MOUSE_BUTTON_LEFT and not button.pressed:
+		_stroke_at = button.position
+		_end_stroke()
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		_end_stroke()
+
+
+func _end_stroke() -> void:
+	if _stroke_at != Vector2.INF:
+		var at := _stroke_at
+		_stroke_at = Vector2.INF
+		stroke_ended.emit(at)
+
+
+func _start_stroke(event: InputEvent) -> bool:
+	var button := event as InputEventMouseButton
+	if not button or not button.pressed or button.button_index != MOUSE_BUTTON_LEFT:
+		return false
+	if not wants_stroke.is_valid() or not wants_stroke.call(button.position):
+		return false
+	_stroke_at = button.position
+	stroke_started.emit(_stroke_at)
+	return true
+
+
 func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventScreenTouch:
+		_track_touch(event)
+	if _stroke_at != Vector2.INF or (_touches.size() < 2 and _start_stroke(event)):
+		return
 	if held_still:
 		var button := event as InputEventMouseButton
 		if button and button.pressed and button.button_index == MOUSE_BUTTON_LEFT:
 			pressed.emit(button.position)
 		return
-	if event is InputEventScreenTouch:
-		_track_touch(event)
-	elif event is InputEventScreenDrag:
+	if event is InputEventScreenDrag:
 		_pinch(event)
 	elif event is InputEventMouseButton:
 		_mouse_button(event)
