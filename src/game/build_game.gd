@@ -72,6 +72,8 @@ func _open(new_stage: Stage, from: BuildState) -> void:
 	_show_built()
 	hud.clear()
 	hud.earlier_notes = state.notes
+	# Without a menu to go to, there is no button for it.
+	hud.set_has_menu(menu_pressed.has_connections())
 	if _info:
 		hud.set_header("%d of %d  %s" % [_info.number, StageList.STAGES.size(), _info.title])
 	camera.held_still = false
@@ -80,6 +82,7 @@ func _open(new_stage: Stage, from: BuildState) -> void:
 	stage.camera = camera
 	stage.hud = hud
 	stage.sounds = sounds
+	stage.earlier = _built
 	stage.finished.connect(_on_finished.bind(stage))
 	add_child(stage)
 	stage.begin()
@@ -94,6 +97,7 @@ func _close() -> void:
 
 
 func _show_built() -> void:
+	_built.visible = true
 	for child in _built.get_children():
 		_built.remove_child(child)
 		child.queue_free()
@@ -102,6 +106,7 @@ func _show_built() -> void:
 	for earlier in StageList.all().slice(0, _info.number - 1):
 		var work: StageBuilt = earlier.new_built()
 		if work:
+			work.name = String(earlier.id)
 			_built.add_child(work)
 			work.show_state(state)
 

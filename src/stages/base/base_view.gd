@@ -28,6 +28,7 @@ var _thump: Tween
 ## How built each skid looks, easing toward whether it is set.
 var _shown: Array[float] = [0.0, 0.0, 0.0]
 var _offering := false
+var _measuring := false
 var _time := 0.0
 
 
@@ -55,6 +56,11 @@ func _init(level: BaseLevel) -> void:
 	for node: Node3D in [_level_tool, _rake, _tamper, _weather]:
 		node.visible = false
 		add_child(node)
+
+
+## Only leave the level out while it is the tool in hand.
+func show_level(on: bool) -> void:
+	_measuring = on
 
 
 ## Show outlines for the skids that can still be set.
@@ -144,7 +150,7 @@ func _stop_test() -> void:
 
 func _show_level() -> void:
 	var reading := _level.reading
-	if not reading or _level.step != BaseLevel.Step.BUILD:
+	if not reading or not _measuring or _level.step != BaseLevel.Step.BUILD:
 		_level_tool.visible = false
 		return
 	var middle := _level.pad.area.get_center()

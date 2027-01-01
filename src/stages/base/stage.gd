@@ -16,8 +16,7 @@ func _process(delta: float) -> void:
 
 
 func begin() -> void:
-	var middle := level.plan.middle() * Blueprint.INCH
-	camera.go_to(Vector3(0.0, -0.12, middle), 0.0, deg_to_rad(-16.0), 4.9, deg_to_rad(38.0))
+	_look_at_gravel()
 	view = BaseView.new(level)
 	add_child(view)
 	view.test_over.connect(level.show_result)
@@ -78,15 +77,29 @@ func choose_tool(id: StringName) -> void:
 func test() -> void:
 	var before := level.pad.heights.duplicate()
 	if level.test():
+		_look_at_door()
 		view.play_test(before)
 
 
 func rewind() -> void:
+	if level.step == BaseLevel.Step.FAILED:
+		_look_at_gravel()
 	level.rewind()
 
 
 func next() -> void:
 	finish(level.facts())
+
+
+func _look_at_gravel() -> void:
+	var middle := level.plan.middle() * Blueprint.INCH
+	camera.go_to(Vector3(0.0, -0.3, middle + 0.12), 0.0, deg_to_rad(-9.0), 4.5, deg_to_rad(41.0))
+
+
+## Step back far enough to see the whole door.
+func _look_at_door() -> void:
+	var middle := level.plan.middle() * Blueprint.INCH
+	camera.go_to(Vector3(0.0, 0.75, middle), 0.0, deg_to_rad(-20.0), 5.9, deg_to_rad(17.0))
 
 
 ## The truck has been, and the plan fills up with stones.
@@ -149,6 +162,7 @@ func _refresh() -> void:
 			tool = &"rake"
 		else:
 			tool = &"skid" if level.can_use(&"skid") else &"pull"
+	view.show_level(tool == &"level")
 	view.offer_skids(tool == &"skid" and level.can_use(&"skid"))
 	view.sync()
 	if level.step == BaseLevel.Step.TESTING:
@@ -159,7 +173,8 @@ func _refresh() -> void:
 	var choices: Array[ToolChoice] = []
 	if level.step == BaseLevel.Step.BUILD:
 		for id in BaseLevel.TOOLS:
-			choices.append(ToolChoice.make(id, BaseText.TOOL_NAMES[id], level.can_use(id)))
+			if level.can_use(id) or id == &"skid":
+				choices.append(ToolChoice.make(id, BaseText.TOOL_NAMES[id], level.can_use(id)))
 	hud.set_tools(choices, tool)
 	hud.set_main(BaseText.main_button(level))
 	hud.set_next(BaseText.next_button(level))

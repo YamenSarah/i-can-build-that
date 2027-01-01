@@ -54,7 +54,7 @@ func show_reading(reading: BaseLevel.Reading, middle: Vector2, height: float) ->
 	# Turned so that its right end, as the player sees it, is the right or the front of the pad.
 	var turn := Basis() if reading.along_x else Basis(Vector3.UP, -PI / 2.0)
 	_tools.basis = turn * Basis(Vector3.BACK, atan(reading.rise / 96.0))
-	readout.position = Vector3(0, 15.0 * INCH, 0)
+	readout.position = Vector3(0, 19.0 * INCH, 0)
 	var spot := BaseLevel.bubble(reading.rise)
 	_glass.albedo_color = GOOD if BaseLevel.reads_level(reading.rise) else LIQUID
 	if _slide:
@@ -67,7 +67,10 @@ func show_reading(reading: BaseLevel.Reading, middle: Vector2, height: float) ->
 
 func _process(_delta: float) -> void:
 	if visible and get_viewport().get_camera_3d():
-		readout.global_basis = get_viewport().get_camera_3d().global_basis
+		var eye := get_viewport().get_camera_3d()
+		# Keep it about the same size on screen, however far away the player is.
+		var size := eye.global_position.distance_to(readout.global_position) * 0.55
+		readout.global_basis = eye.global_basis.scaled_local(Vector3.ONE * size)
 
 
 func _box(size: Vector3, color: Color, layer: int) -> MeshInstance3D:
