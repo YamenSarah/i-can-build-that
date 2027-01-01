@@ -6,4 +6,4 @@
 
 ### Changed
 
-- The office now stands on real gravel and skids. The skids run along the front, so the joists and floor sheets cross them the way they do in a real floor.
+- **The office stands on real gravel and skids.** The skids run along the front, so the joists and floor sheets cross them the way they do in a real floor.
