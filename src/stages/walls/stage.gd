@@ -77,7 +77,7 @@ func tap(at: Vector2) -> void:
 
 ## Hit or fire a nail. This answers the moment the finger lands, so a beat feels right.
 func press(at: Vector2) -> void:
-	if level.is_nailing():
+	if not raising and level.is_nailing():
 		var spot := _nailing.plate_point(camera, at)
 		level.tap_nail(spot.x, spot.y, _clock, tool == WallSite.Tool.NAIL_GUN)
 
@@ -129,6 +129,8 @@ func _start_raising(front_out: Array[String], side_out: Array[String]) -> void:
 		(child as Node3D).visible = false
 	_neighborhood = null
 	_inspector = null
+	_waiting = false
+	camera.held_still = false
 	raising = RaiseStage.new()
 	raising.state = BuildState.new()
 	raising.state.record(&"walls", facts)
@@ -265,7 +267,7 @@ func _test_in_the_wind() -> void:
 	if _front.is_laid_down():
 		_front.lay_down(false)
 		await get_tree().create_timer(2.2).timeout
-	if testing != level or level.phase != WindowWallLevel.Phase.NAIL:
+	if raising or testing != level or level.phase != WindowWallLevel.Phase.NAIL:
 		return
 	sounds.play(&"wind")
 	_wind.blow(WallView.GUST_SECONDS)

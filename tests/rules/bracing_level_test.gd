@@ -51,6 +51,15 @@ func test_sparse_nails_fold_until_there_are_enough() -> void:
 	assert_int(level.phase).is_equal(BracingLevel.Phase.EXPLORE)
 
 
+func test_a_braced_office_asks_for_a_panel_to_come_off() -> void:
+	_nail_every(6.0)
+	level.test()
+	assert_str(BracingText.message(level)).contains("Tap a panel")
+	level.pull(&"back_1")
+	level.test()
+	assert_str(BracingText.message(level)).contains("Still standing")
+
+
 func test_a_folded_wall_has_to_be_rewound_first() -> void:
 	_nail_every(6.0)
 	level.test()

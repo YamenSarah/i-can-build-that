@@ -46,7 +46,7 @@ static func main_button(level: RoofLevel) -> String:
 	match level.phase:
 		RoofLevel.Phase.NOTCH:
 			if not level.job.is_cut:
-				return "Cut the notch" if level.job.depth > 0.0 else ""
+				return "Cut the notch" if level.is_marked and level.job.depth > 0.0 else ""
 			if not level.is_tried:
 				return "Try it on the wall"
 			return "" if level.job.holds() else "New board"
@@ -112,7 +112,7 @@ static func message(level: RoofLevel) -> String:
 static func _notch(level: RoofLevel) -> String:
 	var job := level.job
 	if not job.is_cut:
-		if job.depth <= 0.0:
+		if not level.is_marked:
 			return (
 				"The rafter slopes and the wall is flat, so it needs a notch. Drag along the "
 				+ "rafter to slide the notch over the wall, and up to make it deeper."

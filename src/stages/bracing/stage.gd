@@ -12,16 +12,19 @@ var level := BracingLevel.new()
 var frame: OfficeFrame
 var panels: PanelsView
 
-var _wind := WindView.new()
-var _ruler := Node3D.new()
-var _glows := Node3D.new()
+var _wind: WindView
+var _ruler: Node3D
+var _glows: Node3D
 var _leans: Dictionary[StringName, float] = {}
 var _gust: Tween
 var _waiting := false
 
 
 func begin() -> void:
-	frame = get_tree().get_first_node_in_group(&"office_frame")
+	_wind = WindView.new()
+	_ruler = Node3D.new()
+	_glows = Node3D.new()
+	frame = get_tree().get_first_node_in_group(OfficeFrame.GROUP)
 	if not frame:
 		frame = OfficeFrame.new()
 		add_child(frame)
@@ -108,7 +111,7 @@ func _on_happened(what: BracingLevel.Happening) -> void:
 		BracingLevel.Happening.GOAL:
 			if level.phase == BracingLevel.Phase.DONE:
 				sounds.play(&"passed")
-				_mark_wall(level.last_answer, Color.WHITE, 0.0)
+				_clear_marks()
 				for wall in BracingSite.walls_against(BracingSite.Wind.FROM_FRONT):
 					_mark_wall(wall, PUSHED, 0.55)
 		BracingLevel.Happening.WRONG:
@@ -128,7 +131,8 @@ func _show_phase() -> void:
 			panels.only_show([BracingLevel.FIRST])
 			level.site.panels.assign([BracingLevel.FIRST])
 			panels.sync()
-			var at := _on_panel(24.0, 50.0)
+			var upright := camera.keep_aspect == Camera3D.KEEP_WIDTH
+			var at := _on_panel(12.0 if upright else 24.0, 50.0)
 			camera.go_to(at, 0.0, 0.0, 2.0, 0.0)
 		BracingLevel.Phase.COVERED:
 			sounds.play(&"hammer")

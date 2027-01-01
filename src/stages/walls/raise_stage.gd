@@ -14,18 +14,22 @@ const VIEWS: Dictionary[StringName, Array] = {
 }
 
 var level := RaiseLevel.new()
-var frame := OfficeFrame.new()
-var bench := CuttingView.new()
+var frame: OfficeFrame
+var bench: CuttingView
 ## What the notebook already says about the window wall.
 var window_notes: Array = []
 
-var _bubble := BubbleLevel.new()
-var _glows := Node3D.new()
+var _bubble: BubbleLevel
+var _glows: Node3D
 var _braces: Dictionary[StringName, Node3D] = {}
 var _board_before := 0.0
 
 
 func begin() -> void:
+	frame = OfficeFrame.new()
+	bench = CuttingView.new()
+	_bubble = BubbleLevel.new()
+	_glows = Node3D.new()
 	frame.left_out = {
 		&"front": state.fact(&"walls", "front_left_out", []),
 		&"left": state.fact(&"walls", "side_left_out", ["beam"]),
@@ -156,7 +160,7 @@ func _on_happened(what: RaiseLevel.Happening) -> void:
 func _to_bench() -> void:
 	bench.visible = true
 	bench.show_job(level.cutting, JACK_WIDE)
-	var away := 3.1 if camera.keep_aspect == Camera3D.KEEP_WIDTH else 2.3
+	var away := 3.9 if _is_upright() else 2.3
 	camera.go_to(CuttingView.AT, 0.0, 0.0, away, deg_to_rad(48.0))
 
 
@@ -170,16 +174,21 @@ func _show_in_wall() -> void:
 	else:
 		frame.header_length = level.cutting.board
 	frame.rebuild(&"right")
-	var spot := Vector3(2.4, 0.0, -0.65)
-	camera.go_to(spot, 0.0, 0.0, 3.3, deg_to_rad(62.0))
+	var spot := Vector3(2.9, 0.0, -0.6)
+	camera.go_to(spot, 0.0, 0.0, 3.4 if _is_upright() else 2.5, deg_to_rad(62.0))
+
+
+func _is_upright() -> bool:
+	return camera.keep_aspect == Camera3D.KEEP_WIDTH
 
 
 func _look_at_wall() -> void:
 	var view: Array = VIEWS[level.raising.current]
 	camera.go_to(view[0], view[1], deg_to_rad(8.0), 4.6, deg_to_rad(12.0))
+	var toward := Vector3.BACK.rotated(Vector3.UP, view[1])
 	_bubble.visible = true
 	_bubble.rotation.y = view[1]
-	_bubble.position = (view[0] as Vector3) + Vector3(0, 1.55, 0)
+	_bubble.position = (view[0] as Vector3) + Vector3(0, -1.0, 0) + toward * 1.0
 
 
 func _stand_up() -> void:
@@ -227,7 +236,7 @@ func _refresh() -> void:
 	elif level.phase == RaiseLevel.Phase.RAISE and not level.raising.current:
 		for wall in level.raising.waiting():
 			var box := frame.wall_transform(wall) * OfficeFrame.box_of(wall)
-			_glows.add_child(SpotGlow.new(box))
+			_glows.add_child(SpotGlow.new(box, 0.3))
 	_refresh_words()
 	_write_notes()
 

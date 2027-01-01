@@ -44,6 +44,15 @@ func test_a_cut_notch_stays_put_until_there_is_a_new_board() -> void:
 	assert_bool(job.holds()).is_true()
 
 
+func test_every_notch_that_can_be_cut_leaves_a_whole_rafter() -> void:
+	for offset: float in [-RafterJob.FARTHEST, 0.0, RafterJob.FARTHEST]:
+		for depth: float in [RafterJob.STEP, 0.75, RafterJob.MOST_CUT]:
+			var outline := RafterShape.outline(offset, depth)
+			assert_int(Geometry2D.triangulate_polygon(outline).size()).is_equal(
+				(outline.size() - 2) * 3
+			)
+
+
 func test_slanted_nails_alone_lose_the_roof() -> void:
 	assert_bool(RoofClips.new(PackedFloat32Array(SPOTS)).roof_lifts()).is_true()
 

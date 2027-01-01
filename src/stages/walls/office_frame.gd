@@ -4,6 +4,8 @@ extends Node3D
 ## the wind. Each wall's own X runs from its left end, seen from outside.
 
 const INCH := Blueprint.INCH
+## The finished walls are in this group, for stages that move them.
+const GROUP := &"office_frame"
 const WALLS: Array[StringName] = [&"front", &"back", &"left", &"right"]
 const PLATES := 3.0
 ## The rafters sit this far below the line through the walls' middles.
@@ -143,7 +145,8 @@ func wall_transform(wall: StringName) -> Transform3D:
 
 ## Boxes for tapping, in the wall's own space and in meters.
 static func box_of(wall: StringName) -> AABB:
-	var size := Vector3(length_of(wall), top_at(wall, 0.0), OfficeSizes.WALL_THICK) * INCH
+	var tall := maxf(top_at(wall, 0.0), top_at(wall, length_of(wall)))
+	var size := Vector3(length_of(wall), tall, OfficeSizes.WALL_THICK) * INCH
 	return AABB(Vector3(-size.x / 2.0, 0, -size.z / 2.0), size)
 
 

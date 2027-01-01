@@ -28,6 +28,7 @@ const CHAIN: Array[StringName] = [&"rafter", &"clip", &"plate", &"stud", &"floor
 
 var phase := Phase.NOTCH
 var job := RafterJob.new()
+var is_marked := false
 ## Whether the rafter, or all of them, has been set on the walls with weight on it.
 var is_tried := false
 var clips: RoofClips
@@ -50,6 +51,7 @@ func move_notch(offset: float, depth: float) -> void:
 	if phase != Phase.NOTCH or job.is_cut:
 		return
 	job.move_notch(offset, depth)
+	is_marked = true
 	_after(Happening.MARKED)
 
 
@@ -58,7 +60,7 @@ func act() -> void:
 	match phase:
 		Phase.NOTCH:
 			if not job.is_cut:
-				if job.cut():
+				if is_marked and job.cut():
 					_after(Happening.CUT)
 			elif not is_tried:
 				is_tried = true
@@ -81,6 +83,7 @@ func can_call_storm() -> bool:
 
 func _take_new_board() -> void:
 	job.take_new_board()
+	is_marked = false
 	is_tried = false
 	phase = Phase.NOTCH
 	_after(Happening.NEW_BOARD)

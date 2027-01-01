@@ -7,7 +7,9 @@ const THICK := 0.44
 const CORNER := 4.1
 ## Turns a panel made flat so that its flaky face looks out of the wall.
 const UPRIGHT := Basis(Vector3.RIGHT, Vector3.BACK, Vector3.DOWN)
-const NAIL := Color(0.30, 0.33, 0.40)
+const NAIL := Color(0.20, 0.23, 0.32)
+## Drawn a little bigger than real, so they can be seen from across the yard.
+const HEAD := 0.45
 
 var site: BracingSite
 ## Panels above and below openings. They go up with the crew.
@@ -39,8 +41,8 @@ func _init(bracing: BracingSite, frame: OfficeFrame) -> void:
 	_add(&"fill_right_high", &"right", door, door + OfficeSizes.DOOR_WIDE, OfficeSizes.DOOR_TALL)
 	_add(&"fill_right_edge", &"right", 0.0, door)
 	var ball := CylinderMesh.new()
-	ball.top_radius = 0.3 * INCH
-	ball.bottom_radius = 0.3 * INCH
+	ball.top_radius = HEAD * INCH
+	ball.bottom_radius = HEAD * INCH
 	ball.height = 0.12 * INCH
 	ball.radial_segments = 8
 	ball.rings = 0

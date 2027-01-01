@@ -14,14 +14,14 @@ const TRACED := Color(0.95, 0.40, 0.05)
 const ROOF_VIEW := Vector3(0.0, 1.5, -1.0)
 
 var level := RoofLevel.new()
-var roof := RoofFrame.new()
+var roof: RoofFrame
 
-var _wind := WindView.new()
-var _guides := Node3D.new()
-var _outline := Node3D.new()
-var _holes := Node3D.new()
-var _marks := Node3D.new()
-var _glows := Node3D.new()
+var _wind: WindView
+var _guides: Node3D
+var _outline: Node3D
+var _holes: Node3D
+var _marks: Node3D
+var _glows: Node3D
 var _storming: Tween
 var _waiting := false
 var _stroke_from := Vector2.ZERO
@@ -29,6 +29,13 @@ var _notch_from := Vector2.ZERO
 
 
 func begin() -> void:
+	roof = RoofFrame.new()
+	_wind = WindView.new()
+	_guides = Node3D.new()
+	_outline = Node3D.new()
+	_holes = Node3D.new()
+	_marks = Node3D.new()
+	_glows = Node3D.new()
 	for node: Node3D in [roof, _wind, _guides, _outline, _holes, _marks, _glows]:
 		add_child(node)
 	_draw_guides()
@@ -167,7 +174,10 @@ func _hold_first() -> void:
 	for sheet in roof.sheets:
 		sheet.visible = false
 	_lift_first()
-	camera.go_to(Vector3(-1.2, 2.55, -0.02), -PI / 2.0, 0.0, 1.25, deg_to_rad(3.0))
+	var upright := camera.keep_aspect == Camera3D.KEEP_WIDTH
+	camera.go_to(
+		Vector3(-1.2, 2.56, -0.08), -PI / 2.0, 0.0, 1.15 if upright else 0.95, deg_to_rad(3.0)
+	)
 
 
 func _lift_first() -> void:
@@ -281,7 +291,7 @@ func _on_rafter(at: Vector2, slack := 7.0) -> Vector2:
 
 ## The end of the front wall's top, and lines up from both of its faces to the rafter.
 func _draw_guides() -> void:
-	var x := (-OfficeSizes.WIDTH / 2.0 - 1.2) * INCH
+	var x := (-OfficeSizes.WIDTH / 2.0 - 0.5) * INCH
 	var half := OfficeSizes.WALL_THICK / 2.0
 	var top := OfficeSizes.FRONT_TOP
 	var points := PackedVector3Array()
@@ -291,10 +301,17 @@ func _draw_guides() -> void:
 	points.append(Vector3(x, top * INCH, -half * INCH))
 	points.append(Vector3(x, top * INCH, half * INCH))
 	_guides.add_child(Blueprint.lines(points, 0.0035))
-	var label := Blueprint.words("top of the wall", 0.045)
-	label.position = Vector3(x, (top - 3.0) * INCH, -11.0 * INCH)
+	var label := Blueprint.words("top of\nthe wall", 0.045)
+	label.position = Vector3(x, (top - 3.0) * INCH, 6.5 * INCH)
 	label.rotation.y = -PI / 2.0
 	_guides.add_child(label)
+	# The sun never reaches this side of the office.
+	var lamp := OmniLight3D.new()
+	lamp.position = Vector3(-2.2, 3.1, 0.4)
+	lamp.omni_range = 3.5
+	lamp.light_energy = 1.6
+	lamp.light_color = Color("fff0da")
+	_guides.add_child(lamp)
 
 
 ## The notch as a pencil drawing on the rafter, until it is cut.
@@ -303,16 +320,15 @@ func _draw_outline() -> void:
 		child.queue_free()
 	if level.phase != RoofLevel.Phase.NOTCH or level.job.is_cut:
 		return
-	# Before it has any depth, a shallow one shows where it would go.
-	var depth := maxf(level.job.depth, 0.125)
+	var depth := maxf(level.job.depth, RafterJob.STEP)
 	var corners := RafterShape.notch(RafterShape.true_spot() + level.job.offset, depth)
 	var points := PackedVector3Array()
 	for index in 3:
 		for corner: Vector2 in [corners[index], corners[(index + 1) % 3]]:
 			var spot := RafterShape.local(corner.x, corner.y)
 			points.append(_held() * (spot - Vector3(0.85 * INCH, 0, 0)))
-	var lines := Blueprint.lines(points, 0.005)
-	(lines.multimesh.mesh as BoxMesh).material = Blueprint.ink(TRACED)
+	var lines := Blueprint.lines(points, 0.006)
+	(lines.multimesh.mesh as BoxMesh).material = Blueprint.ink(Color.WHITE)
 	_outline.add_child(lines)
 
 

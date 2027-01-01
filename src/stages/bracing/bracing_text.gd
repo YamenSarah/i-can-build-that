@@ -128,7 +128,7 @@ static func _exploring(level: BracingLevel) -> String:
 			_folded(level)
 			+ " The openings left it little panel to begin with, so it can't lose any. Rewind."
 		)
-	if level.is_tested:
+	if level.is_tested and level.can_rewind():
 		return "Still standing. The walls that were left had enough panel to take the push."
 	if level.can_rewind():
 		return "Now see if the office can do without it."

@@ -12,12 +12,15 @@ const DEEPEST := TALL / 4.0
 const LEAST_SEAT := 1.5
 const STEP := 0.125
 const MOST_CUT := 3.0
-const FARTHEST := 14.0
+## Any farther and the back notch would run off the end of the rafter.
+const FARTHEST := 9.0
+## A shallow notch to start with, so there is something to see and drag.
+const FIRST_DEPTH := 0.25
 
 ## How far along the rafter the notch is from where the wall really is, in inches.
 var offset: float
 ## Straight into the rafter from its bottom edge.
-var depth := 0.0
+var depth := FIRST_DEPTH
 var is_cut := false
 
 
@@ -41,7 +44,7 @@ func cut() -> bool:
 
 func take_new_board() -> void:
 	is_cut = false
-	depth = 0.0
+	depth = FIRST_DEPTH
 
 
 ## How much of the rafter rests flat on the wall, in inches.
