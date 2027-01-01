@@ -17,11 +17,11 @@ const NEAR := 0.05
 var job := PowerJob.new()
 var wiring: WallWiring
 var outlet: OutletView
-var power := FlowDots.new(FlowDots.POWER, 0.009, true)
+var power: FlowDots
 var tool := DRILL
 
 var _screws: Array[MeshInstance3D] = []
-var _labels := Node3D.new()
+var _labels: Node3D
 ## Seconds until the screws are in. The words wait for them.
 var _waiting := 0.0
 
@@ -31,7 +31,9 @@ func begin() -> void:
 	add_child(wiring)
 	outlet = OutletView.new(job.outlet)
 	add_child(outlet)
+	power = FlowDots.new(FlowDots.POWER, 0.009, true)
 	add_child(power)
+	_labels = Node3D.new()
 	add_child(_labels)
 	_label_sides()
 	for index in StudRun.STUDS:

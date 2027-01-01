@@ -8,22 +8,28 @@ const RAIN_SECONDS := 3.0
 const STORM_SECONDS := 6.0
 
 var job := WeatherJob.new()
-var cladding := Cladding.new()
+var cladding: Cladding
 var flashing_view: FlashingView
 var shingles: ShingleView
-var rain := FlowDots.new(FlowDots.WATER)
+var rain: FlowDots
 ## What the player has in hand in each part of the stage.
 var layer_tool := StringName(str(Flashing.Layer.WINDOW))
 var cut_tool := StringName(str(ShingleRoof.Cut.WHOLE))
 
-var _units := Node3D.new()
-var _stains := Node3D.new()
-var _week := Blueprint.words("", 0.2)
+var _units: Node3D
+var _stains: Node3D
+var _week: Label3D
 ## Seconds until the weather is over. The words wait for it.
 var _waiting := 0.0
 
 
 func begin() -> void:
+	# Made here, so a stage that is never opened leaves no loose nodes behind.
+	cladding = Cladding.new()
+	rain = FlowDots.new(FlowDots.WATER)
+	_units = Node3D.new()
+	_stains = Node3D.new()
+	_week = Blueprint.words("", 0.2)
 	add_child(cladding)
 	flashing_view = FlashingView.new(job.flashing)
 	add_child(flashing_view)
