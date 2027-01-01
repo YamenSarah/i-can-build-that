@@ -2,7 +2,7 @@
 
 A home-building game where you build from finished plans and find out why each piece is there. It is for curious adults, would-be DIYers and teens.
 
-The first build is a small backyard office, in nine stages from bare ground to furniture. The first playable piece is the **window wall**, which is part of stage 3. You frame the wall from the plan, set the roof on it, watch it fail, and work out the fix.
+The first build is a small backyard office, in nine stages from bare ground to furniture. The game opens on a menu with your office behind it. A short **practice bench** teaches the moves, and then the stages begin. The first one made was the **window wall**, part of stage 3. You frame the wall from the plan, set the roof on it, watch it fail, and work out the fix.
 
 ## Play it
 
@@ -26,6 +26,8 @@ The first build is a small backyard office, in nine stages from bare ground to f
 | `src/model` | How weight travels through wood. No graphics. |
 | `src/level` | Plans and rules that stages share. No graphics. |
 | `src/game` | Runs the stages in order and hands each one what the last left behind |
+| `src/menu` | The main menu, saving, and moving between the menu and the stages |
+| `src/onboarding` | The practice bench that new players start with |
 | `src/stages` | One folder per stage: its rules, its words and its 3D. See [docs/stages.md](docs/stages.md). |
 | `src/view`, `src/ui`, `shaders` | The 3D walls, people, camera, weight view, buttons and sound |
 | `sounds` | Made from scratch by `tools/make_sounds.py`; edit that, not the files |

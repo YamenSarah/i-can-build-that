@@ -33,6 +33,7 @@ var flow_button: Button
 var notebook_button: Button
 var next_button: Button
 var shortcut_button: Button
+var sound_button: Button
 var message := Label.new()
 var goals := Label.new()
 var header := UiKit.label("", 22, UiKit.CHALK, true)
@@ -122,15 +123,7 @@ func _stack() -> void:
 
 ## Keep clear of the notch and the home bar on phones.
 func _fit_safe_area() -> void:
-	var margins := {"left": 16.0, "top": 14.0, "right": 16.0, "bottom": 14.0}
-	if OS.has_feature("mobile"):
-		var safe := Rect2(DisplayServer.get_display_safe_area())
-		var screen := Vector2(DisplayServer.window_get_size())
-		var scale := get_viewport().get_visible_rect().size / screen
-		margins.left = maxf(margins.left, safe.position.x * scale.x)
-		margins.top = maxf(margins.top, safe.position.y * scale.y)
-		margins.right = maxf(margins.right, (screen.x - safe.end.x) * scale.x)
-		margins.bottom = maxf(margins.bottom, (screen.y - safe.end.y) * scale.y)
+	var margins := UiKit.safe_margins(get_viewport())
 	for side: String in margins:
 		_edges.add_theme_constant_override("margin_" + side, int(margins[side]))
 
@@ -230,18 +223,18 @@ func _build_notebook() -> void:
 	# On a phone the notebook covers the button that opened it.
 	var close := UiKit.button("Close", UiKit.BLUE)
 	close.pressed.connect(func() -> void: notebook_button.button_pressed = false)
-	var sound := UiKit.button("Sound on", UiKit.DEEP, true)
-	sound.button_pressed = true
-	sound.toggled.connect(
+	sound_button = UiKit.button("Sound on", UiKit.DEEP, true)
+	sound_button.button_pressed = true
+	sound_button.toggled.connect(
 		func(on: bool) -> void:
-			sound.text = "Sound on" if on else "Sound off"
+			sound_button.text = "Sound on" if on else "Sound off"
 			sound_toggled.emit(on)
 	)
 	_menu_button = UiKit.button("Menu", UiKit.DEEP)
 	_menu_button.pressed.connect(menu_pressed.emit)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", GAP)
-	for button: Button in [sound, _menu_button, close]:
+	for button: Button in [sound_button, _menu_button, close]:
 		button.custom_minimum_size.x = 90
 		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		row.add_child(button)
