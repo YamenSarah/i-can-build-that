@@ -200,10 +200,10 @@ static func _light(job: PowerJob) -> String:
 		if not light.switch_on:
 			return "The crew ran the ceiling light. The switch is open, so the loop has a gap. Close it."
 		return "Power goes out on black, through the light, and back on white. Tap a wire to take it out."
-	var part: String = PART_NAMES[light.missing[-1]]
 	if light.is_lit():
-		return "The light doesn't need %s. It's there for the day something breaks." % part
+		return "The light doesn't need the bare wire. It's there for the day something breaks."
 	if light.switch_on:
+		var part: String = PART_NAMES[light.gap()]
 		return "Without %s the loop is broken, so nothing flows anywhere in the light." % part
 	return "The switch is open. Close it to see what's left of the loop."
 

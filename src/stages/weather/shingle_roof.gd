@@ -97,6 +97,15 @@ func laps_over(row: int) -> bool:
 	return laid.find(upper) > laid.find(lower)
 
 
+## How many of the crew's rows leak because they copied the player.
+func copied_leaks() -> int:
+	var bad: Dictionary[int, bool] = {}
+	for leak in leaks():
+		if leak.row >= BY_HAND:
+			bad[leak.row] = true
+	return bad.size()
+
+
 func leaks() -> Array[Leak]:
 	var found: Array[Leak] = []
 	for row in range(1, rows()):

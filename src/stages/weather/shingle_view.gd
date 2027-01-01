@@ -139,7 +139,7 @@ func _spot(row: int, x: float) -> Transform3D:
 	var height := 0.2 if row == 0 else 0.62
 	if row > 0 and row < ShingleRoof.BY_HAND - 1 and _is_over_next(row):
 		height += 0.5
-	var lean := Basis(Vector3.RIGHT, 0.035 if row > 0 else 0.0)
+	var lean := Basis(Vector3.RIGHT, -0.035 if row > 0 else 0.0)
 	return Transform3D(lean, Vector3(x, height, low - deep / 2.0) * INCH)
 
 

@@ -163,9 +163,14 @@ func _look_at_work() -> void:
 			_look_at_storm()
 
 
+## The words and the way back put a leaking window before the roof, so the storm does too.
+func _shows_window() -> bool:
+	return job.rained and not job.flashing.leaks().is_empty()
+
+
 ## Look at the roof, unless the trouble is at the windows.
 func _look_at_storm() -> void:
-	if job.rained and job.roof.leaks().is_empty() and not job.flashing.leaks().is_empty():
+	if _shows_window():
 		camera.go_to(Vector3(0.1, 1.5, 0.0), 0.0, deg_to_rad(-24.0), 4.2, deg_to_rad(6.0))
 	else:
 		camera.go_to(Vector3(0.0, 1.6, -1.2), PI, deg_to_rad(-24.0), 5.2, deg_to_rad(30.0))
@@ -179,11 +184,12 @@ func _start_rain() -> void:
 	if storm:
 		_week.visible = true
 		_look_at_storm()
+	if storm and not _shows_window():
 		for path in shingles.rain_paths():
 			rain.add_path(shingles.transform * (path[0] as PackedVector3Array), 9, path[1])
 		for spot in shingles.stain_spots():
 			_stains.add_child(_stain(spot))
-	if not storm or job.roof.leaks().is_empty():
+	else:
 		for path in flashing_view.rain_paths():
 			rain.add_path(path[0], 8, path[1])
 

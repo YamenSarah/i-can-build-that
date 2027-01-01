@@ -22,6 +22,14 @@ func is_whole() -> bool:
 	return not LOOP.any(func(part: Part) -> bool: return part in missing)
 
 
+## The last part taken out that the loop needs, or the ground if it is whole.
+func gap() -> Part:
+	for index in range(missing.size() - 1, -1, -1):
+		if missing[index] in LOOP:
+			return missing[index]
+	return Part.GROUND
+
+
 func is_lit() -> bool:
 	return switch_on and is_whole()
 

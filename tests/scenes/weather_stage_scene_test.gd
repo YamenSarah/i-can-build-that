@@ -96,3 +96,27 @@ func test_lined_up_joints_stain_the_roof() -> void:
 	assert_int(stage.rain.path_count(true)).is_greater(20)
 	stage.test()
 	assert_int(stage.job.phase).is_equal(WeatherJob.Phase.SHINGLE)
+
+
+func test_every_row_is_drawn_over_the_one_below() -> void:
+	await _reach_shingles()
+	for row in 3:
+		stage.job.lay_row(row, ShingleRoof.Cut.HALF)
+	for row: int in [1, 2]:
+		var lower := stage.shingles._spot(row - 1, 0.0)
+		var upper := stage.shingles._spot(row, 0.0)
+		var low_edge := upper * Vector3(0, 0, 5.9 * LumberMesh.INCH)
+		assert_float((lower.affine_inverse() * low_edge).y).is_greater(0.0)
+
+
+func test_the_storm_shows_the_window_first_when_both_leak() -> void:
+	_add(Flashing.Layer.WINDOW)
+	for layer: Flashing.Layer in Flashing.Layer.values():
+		stage.job.add_layer(layer)
+	stage.next()
+	for row in 3:
+		stage.job.lay_row(row, ShingleRoof.Cut.WHOLE)
+	stage.test()
+	stage.test()
+	assert_float(stage.camera.facing).is_equal(0.0)
+	assert_int(stage.rain.path_count(true)).is_equal(7)

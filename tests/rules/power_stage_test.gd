@@ -203,3 +203,18 @@ func test_the_whole_stage_plays_through_with_words_at_every_step() -> void:
 	job.move_on()
 	assert_int(job.phase).is_equal(PowerJob.Phase.DONE)
 	assert_bool(job.facts().circuit_works).is_true()
+
+
+func test_the_bare_wire_is_never_blamed_for_the_gap() -> void:
+	_reach_light()
+	job.flip_switch()
+	job.pull_part(PART.NEUTRAL)
+	job.pull_part(PART.GROUND)
+	assert_str(PowerText.message(job)).contains("white wire")
+
+
+func test_a_bare_wire_on_a_power_screw_is_called_out_first() -> void:
+	var outlet := OutletWiring.new()
+	outlet.join(WIRE.HOT, SCREW.BRASS)
+	outlet.join(WIRE.GROUND, SCREW.SILVER)
+	assert_int(outlet.reading()).is_equal(READING.MIXED)

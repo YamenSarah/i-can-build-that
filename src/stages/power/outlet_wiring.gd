@@ -35,10 +35,10 @@ func reading() -> Reading:
 		return Reading.NOTHING
 	if hot == Screw.GREEN:
 		return Reading.LIVE_METAL
-	if neutral < 0:
-		return Reading.NO_WAY_BACK
 	if neutral == Screw.GREEN or joined.get(Wire.GROUND, Screw.GREEN) != Screw.GREEN:
 		return Reading.MIXED
+	if neutral < 0:
+		return Reading.NO_WAY_BACK
 	if hot == Screw.SILVER:
 		return Reading.SWAPPED
 	return Reading.GOOD if joined.has(Wire.GROUND) else Reading.NO_SAFETY

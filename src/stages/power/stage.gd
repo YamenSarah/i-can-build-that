@@ -11,6 +11,8 @@ const PULL := &"pull"
 const SCREW_SECONDS := 1.6
 ## Taps this many pixels from a wire still mean that wire.
 const FINGER := 30.0
+## How close to the camera things are cut off, in every other stage.
+const NEAR := 0.05
 
 var job := PowerJob.new()
 var wiring: WallWiring
@@ -22,7 +24,6 @@ var _screws: Array[MeshInstance3D] = []
 var _labels := Node3D.new()
 ## Seconds until the screws are in. The words wait for them.
 var _waiting := 0.0
-var _old_near := 0.05
 
 
 func begin() -> void:
@@ -35,7 +36,6 @@ func begin() -> void:
 	_label_sides()
 	for index in StudRun.STUDS:
 		_screws.append(_screw())
-	_old_near = camera.near
 	job.happened.connect(_on_happened)
 	job.changed.connect(_refresh)
 	_look_at_work()
@@ -44,7 +44,7 @@ func begin() -> void:
 
 func _exit_tree() -> void:
 	if camera:
-		camera.near = _old_near
+		camera.near = NEAR
 
 
 func tap(at: Vector2) -> void:
@@ -119,7 +119,7 @@ func next_stud() -> int:
 func _process(delta: float) -> void:
 	# The player looks at the back wall from the room, so cut away whatever is in front of it.
 	var from_wall := camera.global_position.z - WallWiring.BACK * INCH
-	camera.near = maxf(0.05, from_wall - 1.9)
+	camera.near = maxf(NEAR, from_wall - 1.9)
 	if job.pulling:
 		job.pull_cable(delta)
 		wiring.show_cable()

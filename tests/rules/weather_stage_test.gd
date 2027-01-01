@@ -167,3 +167,17 @@ func test_every_step_has_something_to_say() -> void:
 	stage.act()
 	stage.act()
 	assert_str(WeatherText.message(stage)).contains("joints")
+
+
+func test_the_crew_is_only_blamed_for_what_it_copied() -> void:
+	_reach_shingles()
+	_lay([0, 1, 2], [CUT.WHOLE, CUT.WHOLE, CUT.HALF])
+	stage.act()
+	stage.act()
+	assert_int(stage.roof.copied_leaks()).is_equal(0)
+	assert_str(WeatherText.message(stage)).not_contains("crew")
+	stage.act()
+	stage.lift_row(0)
+	_lay([0, 1, 2], [CUT.HALF, CUT.WHOLE, CUT.WHOLE])
+	stage.act()
+	assert_int(stage.roof.copied_leaks()).is_equal(ShingleRoof.ROWS - ShingleRoof.BY_HAND)

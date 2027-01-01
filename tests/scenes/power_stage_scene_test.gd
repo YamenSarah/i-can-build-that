@@ -128,3 +128,9 @@ func test_what_was_left_behind_is_drawn_after_a_save() -> void:
 	built.show_state(state)
 	var wiring := built.get_child(0) as WallWiring
 	assert_array(wiring._run.bare_studs()).is_equal([1])
+
+
+func test_zooming_keeps_the_close_up_close() -> void:
+	stage.camera.zoom(0.92)
+	stage.camera.zoom(1.08)
+	assert_float(stage.camera.distance).is_less(0.6)

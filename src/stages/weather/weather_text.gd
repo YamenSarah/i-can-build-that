@@ -145,7 +145,8 @@ static func _storm(job: WeatherJob) -> String:
 		return "%d weeks of storms, and it's bone dry inside." % WeatherJob.WEEKS
 	if leaks[0].tucked:
 		return "Stains on the ceiling. One row is tucked under the row below it, so water runs straight in."
-	return (
-		"Stains on the ceiling. The joints line up, so water drops through one and straight "
-		+ "into the next. The crew copied that %d times." % leaks.size()
-	)
+	var text := "Stains on the ceiling. The joints line up, so water drops through one into the next."
+	var copied := job.roof.copied_leaks()
+	if copied > 0:
+		text += " The crew copied that into %d more rows." % copied
+	return text
