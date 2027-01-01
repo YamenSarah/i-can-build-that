@@ -74,15 +74,11 @@ func roll(from: Vector2, to: Vector2) -> bool:
 
 ## Spread filler and sand it smooth. Over fresh paint this takes the paint off as well.
 func fill(from: Vector2, to: Vector2) -> bool:
-	var filled := false
-	for list: Array[Vector2] in [bumps, showing]:
-		for bump: Vector2 in list.duplicate():
-			if _is_under(bump, from, to, KNIFE):
-				list.erase(bump)
-				filled = true
-				if list == showing:
-					_scrape(bump)
-	return filled
+	var rough := _take_under(bumps, from, to)
+	var painted_over := _take_under(showing, from, to)
+	for bump in painted_over:
+		_scrape(bump)
+	return not rough.is_empty() or not painted_over.is_empty()
 
 
 func covered() -> float:
@@ -105,6 +101,16 @@ func touch_up() -> void:
 
 static func cell_middle(index: int) -> Vector2:
 	return Vector2((index % COLUMNS + 0.5) * CELL, (index / COLUMNS + 0.5) * CELL)
+
+
+## Remove the bumps under the knife from a list, and return them.
+func _take_under(list: Array[Vector2], from: Vector2, to: Vector2) -> Array[Vector2]:
+	var taken: Array[Vector2] = []
+	for bump: Vector2 in list.duplicate():
+		if _is_under(bump, from, to, KNIFE):
+			list.erase(bump)
+			taken.append(bump)
+	return taken
 
 
 func _scrape(around: Vector2) -> void:

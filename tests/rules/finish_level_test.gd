@@ -136,3 +136,21 @@ func test_a_lamp_needs_a_live_outlet_within_reach() -> void:
 	assert_bool(level.lamp_is_lit()).is_true()
 	level.furnishing.place(Item.LAMP, Vector2(5, 78))
 	assert_bool(level.furnishing.cord_reaches()).is_false()
+
+
+func test_a_bump_fixed_after_the_crew_painted_needs_another_coat() -> void:
+	var level := FinishLevel.new([Vector2(50, 40)] as Array[Vector2])
+	_roll_everything(level)
+	level.call_painters()
+	level.fill(Vector2(50, 40), Vector2(50, 41))
+	assert_bool(level.painted).is_false()
+	assert_bool(level.can_call_painters()).is_true()
+
+
+func test_filling_bare_wall_leaves_the_paint_beside_it_alone() -> void:
+	var wall := PaintWall.new([Vector2(50, 40)] as Array[Vector2])
+	wall.roll(Vector2(42, 20), Vector2(42, 60))
+	var before := wall.covered()
+	wall.fill(Vector2(50, 40), Vector2(51, 40))
+	assert_array(wall.bumps).is_empty()
+	assert_float(wall.covered()).is_equal(before)

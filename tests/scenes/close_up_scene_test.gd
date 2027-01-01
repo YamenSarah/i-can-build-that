@@ -58,6 +58,10 @@ func test_insulating_by_hand() -> void:
 	assert_int(stage.level.shell.batts[4].fit()).is_equal(Batt.Fit.SNUG)
 	_drag(Vector2(_middle(2), 60), Vector2(_middle(2), 2.0))
 	assert_int(stage.level.shell.batts[2].fit()).is_equal(Batt.Fit.OVER_CABLE)
+	# A tap leaves a strip alone.
+	_drag(Vector2(_middle(4), 40), Vector2(_middle(4), 40))
+	_drag(Vector2(_middle(4), 60), Vector2(_middle(4), 60))
+	assert_int(stage.level.shell.batts[4].fit()).is_equal(Batt.Fit.SNUG)
 	game.hud.tool_buttons[&"utility_knife"].pressed.emit()
 	_drag(Vector2(_middle(2) - 6, 18), Vector2(_middle(2) + 6, 18))
 	assert_int(stage.level.shell.batts[2].fit()).is_equal(Batt.Fit.SNUG)

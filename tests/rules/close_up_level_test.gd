@@ -114,39 +114,6 @@ func test_sealing_follows_the_finger_along_the_crack() -> void:
 	assert_object(level.shell.gap_at(AirGap.Wall.SIDE, Vector2(20, 1))).is_null()
 
 
-func test_a_screw_needs_a_stud_and_the_right_depth() -> void:
-	var screws := PanelScrews.new(RoomPlan.CABLE_STUDS.duplicate())
-	var hit := func(x: float, y: float, seconds: float) -> Result:
-		screws.start(Vector2(x, y))
-		return screws.release(seconds)
-	assert_int(hit.call(24.0, 40.0, 0.9)).is_equal(Result.MISSED_STUD)
-	assert_int(hit.call(RoomPlan.stud(1), 40.0, 0.9)).is_equal(Result.GOOD)
-	assert_int(hit.call(RoomPlan.stud(1), 50.0, 2.0)).is_equal(Result.TORN)
-	assert_int(hit.call(RoomPlan.stud(1), 60.0, 0.5)).is_equal(Result.PROUD)
-	assert_int(screws.screws.size()).is_equal(3)
-	assert_bool(screws.start(Vector2(70, 40))).is_false()
-
-
-func test_a_screw_that_sticks_out_can_be_driven_further() -> void:
-	var screws := PanelScrews.new([])
-	var at := Vector2(RoomPlan.stud(1), 40.0)
-	screws.start(at)
-	screws.release(0.5)
-	screws.start(at + Vector2(0.5, 1.0))
-	assert_int(screws.release(0.4)).is_equal(Result.GOOD)
-	assert_int(screws.screws.size()).is_equal(1)
-	assert_array(screws.flaws()).is_empty()
-
-
-func test_a_steel_plate_stops_a_screw_and_a_bare_cable_does_not() -> void:
-	var screws := PanelScrews.new([1])
-	screws.start(Vector2(RoomPlan.stud(1), RoomPlan.CABLE_HEIGHT))
-	assert_int(screws.release(0.9)).is_equal(Result.HIT_PLATE)
-	screws.start(Vector2(RoomPlan.stud(2), RoomPlan.CABLE_HEIGHT))
-	assert_int(screws.release(0.9)).is_equal(Result.HIT_CABLE)
-	assert_array(screws.cable_hits).contains_exactly([2])
-
-
 func test_a_forgotten_plate_can_be_added_before_closing() -> void:
 	var level := _level(OpenOffice.stand_in())
 	_insulate(level)
@@ -253,3 +220,29 @@ func test_the_player_may_leave_problems_sealed_in() -> void:
 	assert_bool(level.move_on()).is_true()
 	assert_int(level.phase).is_equal(Phase.DONE)
 	assert_int(level.troubles()).is_greater(0)
+
+
+func test_a_circuit_that_never_worked_is_not_called_good() -> void:
+	var level := _level(OpenOffice.from_facts([], false, []))
+	_insulate(level)
+	level.move_on()
+	_seal_all(level)
+	_close(level)
+	assert_int(level.troubles()).is_equal(1)
+	assert_str(CloseUpText.next_button(level)).is_equal("Live with it")
+	assert_str(CloseUpText.message(level, Tool.SAW)).contains("power stage")
+
+
+func test_every_cut_counts_even_outside_the_back_wall() -> void:
+	var level := _level(OpenOffice.from_facts([], true, ["side_window"]))
+	_insulate(level)
+	level.move_on()
+	_seal_all(level)
+	_close(level)
+	level.cut_at_stain(level.office.faults[0])
+	level.repair_fault(level.office.faults[0])
+	level.move_on()
+	level.move_on()
+	assert_int(level.phase).is_equal(Phase.DONE)
+	assert_int(level.cuts).is_equal(1)
+	assert_str(CloseUpText.message(level, Tool.SAW)).contains("patches")

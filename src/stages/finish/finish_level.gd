@@ -82,9 +82,11 @@ func roll(from: Vector2, to: Vector2) -> bool:
 
 
 func fill(from: Vector2, to: Vector2) -> bool:
+	var coverage := wall.covered()
 	if phase != Phase.WORK or not wall.fill(from, to):
 		return false
-	painted = painted and wall.is_enough()
+	# A bare spot where the paint came off needs another coat.
+	painted = painted and wall.covered() >= coverage
 	_after(Happening.FILLED)
 	return true
 

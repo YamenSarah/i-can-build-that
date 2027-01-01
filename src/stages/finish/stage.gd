@@ -68,9 +68,9 @@ func choose_tool(id: StringName) -> void:
 
 
 func tap(at: Vector2) -> void:
+	if level.wipe(_on_floor(at)):
+		return
 	match level.phase:
-		Phase.WORK:
-			level.wipe(_on_floor(at))
 		Phase.TRIM:
 			var id := Picker.pick(camera, at, room.global_transform, _walls.trim_boxes())
 			if id:

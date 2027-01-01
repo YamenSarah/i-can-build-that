@@ -230,6 +230,11 @@ static func _winter(level: CloseUpLevel) -> String:
 			"January outside, %d degrees inside, and the outlet works. Nobody will see why."
 			% roundi(level.temperature)
 		)
+	if not level.office.circuit_works and level.screws.cable_hits.is_empty():
+		return (
+			"The outlet is dead, but this cable is whole. The circuit never worked, "
+			+ "so the fix is back in the power stage."
+		)
 	if not level.has_power():
 		return (
 			"The outlet is dead. Its cable runs from the left corner, 18 inches up. "
@@ -266,7 +271,7 @@ static func _uncovered(level: CloseUpLevel) -> String:
 
 
 static func _done(level: CloseUpLevel) -> String:
-	if level.troubles() == 0 and level.patches.is_empty():
+	if level.troubles() == 0 and level.cuts == 0:
 		return "Closed once, and warm all winter. The work nobody sees is what you feel."
 	if level.troubles() == 0:
 		return "Warm and working. Fixing it took a few patches, which is why builders check before they close."

@@ -20,6 +20,8 @@ var last_screw := PanelScrews.Result.NOWHERE
 ## Bays cut back open, and every bay that ever was. Each leaves a patch.
 var opened: Array[int] = []
 var patches: Array[int] = []
+## Every cut into a closed surface, wherever it was.
+var cuts := 0
 var mended_studs: Array[int] = []
 var crew_done := false
 var last_bay := -1
@@ -171,6 +173,7 @@ func cut_open(bay: int) -> bool:
 	if phase != Phase.WINTER or bay < 0 or bay >= RoomPlan.BAYS or bay in opened:
 		return false
 	opened.append(bay)
+	cuts += 1
 	last_bay = bay
 	if not bay in patches:
 		patches.append(bay)
@@ -185,6 +188,7 @@ func cut_at_stain(fault: OfficeFault) -> bool:
 	if fault.place == OfficeFault.Place.BACK:
 		return cut_open(fault.bay())
 	fault.opened = true
+	cuts += 1
 	_after(Happening.CUT_OPEN)
 	return true
 
@@ -199,6 +203,7 @@ func troubles() -> int:
 		shell.cold_bays().size()
 		+ shell.open_gaps().size()
 		+ screws.cable_hits.size()
+		+ int(not office.circuit_works)
 		+ office.faults_left().size()
 	)
 

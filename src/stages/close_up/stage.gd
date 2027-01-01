@@ -10,6 +10,10 @@ const INCH := Blueprint.INCH
 const SLICE := 7.0
 ## How far from a mark a tap still means it, in inches.
 const TAP_REACH := 9.0
+## A full bay only gets a new strip from a pull that starts up here.
+const TOP_OF_BAY := 48.0
+## Inches a pull has to cover. A tap, or a second finger landing, cuts nothing.
+const SHORTEST_PULL := 4.0
 
 var level: CloseUpLevel
 var tool := Tool.BATT
@@ -21,6 +25,7 @@ var _panels: PanelView
 var _snow: SnowView
 ## The bay a strip is being pulled down in.
 var _bay := -1
+var _pulled_from := 0.0
 var _last := Vector2.INF
 var _last_surface := Surface.BACK
 ## Where the knife went into each bay it is crossing.
@@ -77,7 +82,10 @@ func wants_stroke(at: Vector2) -> bool:
 	var spot := room.touch(camera, at, Surface.BACK)
 	match tool:
 		Tool.BATT:
-			return _is_on_back(spot) and level.can_reach(RoomPlan.bay_at(spot.x))
+			var bay := RoomPlan.bay_at(spot.x)
+			if not _is_on_back(spot) or not level.can_reach(bay):
+				return false
+			return spot.y > TOP_OF_BAY or not level.shell.batts[bay].filled
 		Tool.KNIFE:
 			return _is_on_back(spot) and absf(spot.y - RoomPlan.CABLE_HEIGHT) < TAP_REACH
 		Tool.CAULK:
@@ -92,6 +100,7 @@ func stroke_started(at: Vector2) -> void:
 	match tool:
 		Tool.BATT:
 			_bay = RoomPlan.bay_at(spot.x)
+			_pulled_from = spot.y
 			_insulation.unroll(_bay, minf(spot.y, RoomPlan.BAY_TOP))
 		Tool.KNIFE:
 			_sliced_bay = -1
@@ -124,7 +133,7 @@ func stroke_ended(at: Vector2) -> void:
 		var bay := _bay
 		_bay = -1
 		_insulation.stop_unrolling()
-		if spot != Vector2.INF:
+		if spot != Vector2.INF and absf(spot.y - _pulled_from) >= SHORTEST_PULL:
 			level.unroll(bay, _cut_height(spot.y))
 	_last = Vector2.INF
 	if level.screws.is_driving():

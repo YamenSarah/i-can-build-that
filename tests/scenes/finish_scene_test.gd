@@ -76,6 +76,10 @@ func test_trim_and_furniture_go_where_they_are_tapped() -> void:
 	game.hud.next_pressed.emit()
 	assert_int(stage.level.phase).is_equal(Phase.TRIM)
 	await _settle()
+	# A drip that was missed can still be wiped.
+	stage.level.drips = [Vector2(50, 30)]
+	stage.tap(_screen(Vector2(50, RoomView.SIDE_START - RoomView.BACK_FACE - 30), Surface.FLOOR))
+	assert_array(stage.level.drips).is_empty()
 	stage.tap(_screen(Vector2(50, 3)))
 	assert_array(stage.level.trimmed).contains_exactly([&"base_back"])
 	for piece in FinishLevel.TRIM:

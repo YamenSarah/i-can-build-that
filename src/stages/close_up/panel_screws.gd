@@ -32,6 +32,8 @@ const DEEPEST := 1.5
 const SAME_SCREW := 2.2
 ## How near the cable's height a screw in a stud hits the cable.
 const CABLE_REACH := 1.6
+## How far in the tip of a screw gets before it meets the cable.
+const CABLE_DEPTH := 0.5
 ## By hand, before the crew takes over.
 const BY_HAND := 4
 const STUDS_BY_HAND := 2
@@ -147,7 +149,7 @@ func flaws() -> Array[Vector2]:
 
 func _check_cable(screw: Screw) -> bool:
 	var stud := _stud(screw)
-	if not _at_cable(screw.at) or stud in plates:
+	if screw.sunk < CABLE_DEPTH or not _at_cable(screw.at) or stud in plates:
 		return false
 	if not stud in cable_hits:
 		cable_hits.append(stud)
