@@ -13,12 +13,12 @@ const TAP_REACH := 9.0
 
 var level: CloseUpLevel
 var tool := Tool.BATT
-var room := RoomView.new()
+var room: RoomView
 
 var _insulation: InsulationView
 var _cracks: CrackView
 var _panels: PanelView
-var _snow := SnowView.new()
+var _snow: SnowView
 ## The bay a strip is being pulled down in.
 var _bay := -1
 var _last := Vector2.INF
@@ -33,6 +33,7 @@ var _driven_for := 0.0
 func begin() -> void:
 	level = CloseUpLevel.new(_office_so_far())
 	earlier.visible = false
+	room = RoomView.new()
 	add_child(room)
 	_insulation = InsulationView.new(level)
 	room.back.add_child(_insulation)
@@ -40,6 +41,7 @@ func begin() -> void:
 	room.add_child(_cracks)
 	_panels = PanelView.new(level)
 	room.add_child(_panels)
+	_snow = SnowView.new()
 	_snow.visible = false
 	add_child(_snow)
 	level.changed.connect(_refresh)
@@ -304,7 +306,7 @@ func _look_at_wall() -> void:
 
 func _look_around() -> void:
 	var spot := Vector3(-10.0, 41.0, -62.0) * INCH
-	camera.go_to(spot, 0.0, deg_to_rad(33.0), 3.5, deg_to_rad(13.0))
+	camera.go_to(spot, 0.0, deg_to_rad(33.0), RoomView.fit(camera, 3.5), deg_to_rad(13.0))
 
 
 func _look_at_panel() -> void:

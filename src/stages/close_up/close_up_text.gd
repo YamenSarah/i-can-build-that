@@ -180,6 +180,13 @@ static func _insulating(level: CloseUpLevel) -> String:
 
 
 static func _sealing(level: CloseUpLevel, tool: CloseUpLevel.Tool) -> String:
+	if tool == Tool.REPAIR:
+		if level.studs_to_repair().is_empty() and level.faults_to_repair().is_empty():
+			return "Every cable has its steel plate, and the wood is dry. Nothing to repair."
+		return (
+			"Tap a cable that shows at the face of a stud to cover it with a steel plate. "
+			+ "Tap damp wood to fix the leak behind it."
+		)
 	if level.shell.open_gaps().is_empty():
 		return "No more air gets in. Carry on when you're ready."
 	if tool != Tool.CAULK:

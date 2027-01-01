@@ -59,6 +59,11 @@ func touch(camera: Camera3D, at: Vector2, surface: Surface, depth := 0.0) -> Vec
 	return Vector2(hit.x, hit.y) / INCH
 
 
+## How far back the camera goes to see both walls. An upright phone needs more room.
+static func fit(camera: OrbitCamera, distance: float) -> float:
+	return distance * (1.2 if camera.keep_aspect == Camera3D.KEEP_WIDTH else 1.0)
+
+
 ## The middle of a surface's spot, in the room's own meters.
 static func spot(surface: Surface, at: Vector2, depth := 0.0) -> Vector3:
 	return place_of(surface) * (Vector3(at.x, at.y, depth) * INCH)

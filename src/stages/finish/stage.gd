@@ -16,7 +16,7 @@ const COLOR := &"color"
 var level: FinishLevel
 var tool := Tool.ROLLER
 var item := Item.DESK
-var room := RoomView.new()
+var room: RoomView
 
 var _walls: RoomFinishView
 var _floor: FloorView
@@ -36,6 +36,7 @@ func begin() -> void:
 	if not rough.is_empty():
 		tool = Tool.FILLER
 	earlier.visible = false
+	room = RoomView.new()
 	add_child(room)
 	_walls = RoomFinishView.new(level)
 	room.add_child(_walls)
@@ -210,7 +211,13 @@ func _look_at_row() -> void:
 
 
 func _look_around() -> void:
-	camera.go_to(Vector3(-6.0, 30.0, -52.0) * INCH, 0.0, deg_to_rad(28.0), 4.1, deg_to_rad(24.0))
+	camera.go_to(
+		Vector3(-6.0, 30.0, -52.0) * INCH,
+		0.0,
+		deg_to_rad(28.0),
+		RoomView.fit(camera, 4.1),
+		deg_to_rad(24.0)
+	)
 
 
 func _refresh() -> void:

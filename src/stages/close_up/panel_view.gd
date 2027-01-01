@@ -194,6 +194,9 @@ func _frost_on(bay: int) -> Rect2:
 
 ## Damp wood while the walls are open, and a stain once they are closed.
 func _draw_faults() -> void:
+	# It takes a few weeks for water to come through a new panel.
+	if _level.phase == CloseUpLevel.Phase.PANEL:
+		return
 	for fault in _level.office.faults_left():
 		var rect := Rect2(fault.at - Vector2(7, 6), Vector2(14, 12))
 		var depth := 0.15 if not _level.is_closed() or fault.opened else THICK + 0.15
