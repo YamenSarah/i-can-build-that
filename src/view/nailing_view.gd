@@ -176,7 +176,7 @@ func _draw_nail(nail: NailJob.Nail) -> void:
 
 func _pencil_marks(x: float) -> void:
 	for side: float in [-0.75, 0.75]:
-		_add(self, _slab(Vector3(0.07, 0.02, 3.4)), Vector3(0, 0.02, 0), PENCIL).position = (on_plate(
+		_add(self, _slab(Vector3(0.07, 0.02, _job.half_depth * 2.0 - 0.1)), Vector3(0, 0.02, 0), PENCIL).position = (on_plate(
 			x + side, 0.0, 0.02
 		))
 
