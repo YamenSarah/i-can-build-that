@@ -56,7 +56,7 @@ static func _building(level: BaseLevel, tool: StringName) -> String:
 		&"skid":
 			return "Tap an outline to set a skid. They are treated so they can sit on damp gravel."
 	if not level.has_raked:
-		return "The truck left it in heaps. Drag the rake from the high spots to the low ones, until it is even with the frame."
+		return "It came in heaps. Drag the rake from the high spots to the low ones, until it is even with the frame."
 	return "Keep going until it looks flat. Then lay the level on it, because eyes are easy to fool."
 
 
