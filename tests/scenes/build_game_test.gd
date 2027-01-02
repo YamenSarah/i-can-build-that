@@ -97,13 +97,45 @@ func test_a_stroke_ends_when_the_window_loses_focus() -> void:
 	assert_array(stage.heard).is_equal(["start", "end"])
 
 
-func test_a_stroke_ends_when_a_second_finger_lands() -> void:
-	_button(true, Vector2(600, 400))
+func _finger(number: int, down: bool, at: Vector2) -> void:
 	var touch := InputEventScreenTouch.new()
-	touch.index = 1
-	touch.pressed = true
-	touch.position = Vector2(300, 300)
+	touch.index = number
+	touch.pressed = down
+	touch.position = at
 	get_viewport().push_input(touch, true)
+
+
+## A finger arrives as a mouse press and then as a touch. iPhones number fingers from anywhere.
+func _first_finger(number: int, down: bool, at: Vector2) -> void:
+	_button(down, at)
+	_finger(number, down, at)
+
+
+func test_an_iphone_finger_can_drag_a_tool(
+	number: int, test_parameters := [[0], [1], [1834567210], [-52300417]]
+) -> void:
+	for _stroke in 2:
+		stage.heard.clear()
+		_first_finger(number, true, Vector2(600, 400))
+		_move(Vector2(700, 400))
+		_first_finger(number, false, Vector2(700, 400))
+		assert_array(stage.heard).is_equal(["start", "move", "end"])
+
+
+func test_a_finger_lifted_over_a_button_can_start_the_next_stroke() -> void:
+	var over := game.hud.tool_buttons[&"level"].get_global_rect().get_center()
+	_first_finger(7, true, Vector2(600, 400))
+	_move(over)
+	_first_finger(7, false, over)
+	stage.heard.clear()
+	_first_finger(8, true, Vector2(600, 400))
+	_move(Vector2(700, 400))
+	assert_array(stage.heard).is_equal(["start", "move"])
+
+
+func test_a_stroke_ends_when_a_second_finger_lands() -> void:
+	_first_finger(41, true, Vector2(600, 400))
+	_finger(42, true, Vector2(300, 300))
 	assert_array(stage.heard).is_equal(["start", "end"])
 
 
