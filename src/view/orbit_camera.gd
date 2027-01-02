@@ -60,10 +60,15 @@ func _fit_screen() -> void:
 
 ## Follow a stroke here, before the buttons see it, so that it also ends over one of them.
 func _input(event: InputEvent) -> void:
+	var touch := event as InputEventScreenTouch
+	if touch and not touch.pressed:
+		# Seen here because a button under the finger can keep it from _unhandled_input.
+		_touches.erase(touch.index)
 	if _stroke_at == Vector2.INF:
 		return
-	var touch := event as InputEventScreenTouch
-	if touch and (touch.canceled or (touch.pressed and touch.index > 0)):
+	# The stroke's own finger lands just after the mouse press it stands for, when no finger is
+	# tracked yet. Its number says nothing, because iPhones don't count fingers from 0.
+	if touch and (touch.canceled or (touch.pressed and not _touches.is_empty())):
 		_end_stroke()
 		return
 	var button := event as InputEventMouseButton
@@ -80,6 +85,7 @@ func _input(event: InputEvent) -> void:
 
 func _notification(what: int) -> void:
 	if what in [NOTIFICATION_WM_WINDOW_FOCUS_OUT, NOTIFICATION_APPLICATION_FOCUS_OUT]:
+		_touches.clear()
 		_end_stroke()
 
 
